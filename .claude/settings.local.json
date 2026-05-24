@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(py -3.12 -m pip install ollama)",
+      "Bash(py -3.12 -m pip install chromadb --quiet)"
+    ]
+  }
+}
