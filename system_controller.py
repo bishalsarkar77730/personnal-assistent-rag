@@ -93,7 +93,77 @@ _VERB_BEFORE = re.compile(
 )
 _VERB_AFTER = re.compile(
     r'\b(.+?)\s+(?:kholo?|chalao?|chala\s+(?:do|dena)|'
-    r'open\s+karo?|start\s+karo?|band\s+karo?)\b',
+    r'open\s+karo?|start\s+karo?)\b'
+    r'|(.+?)\s+(?:खोलो|खोल\s+दो|ओपन\s+करो)',
+    re.IGNORECASE,
+)
+
+# ── Close-app patterns (checked BEFORE open) ─────────────────────────────────
+_CLOSE_CMD = re.compile(
+    r'\b(?:close|kill|quit|exit)\s+(.+?)\.?\s*$'
+    r'|\b(.+?)\s+(?:band\s+(?:karo?|kar\s+do)|close\s+karo?)\b'
+    r'|(.+?)\s+(?:बंद\s+(?:करो?|कर\s+दो))',
+    re.IGNORECASE,
+)
+
+# Map app keys → process names for taskkill
+_PROC_NAMES = {
+    "chrome": "chrome.exe", "google chrome": "chrome.exe",
+    "firefox": "firefox.exe", "edge": "msedge.exe", "browser": "chrome.exe",
+    "whatsapp": "WhatsApp.exe", "telegram": "Telegram.exe",
+    "discord": "Discord.exe", "spotify": "Spotify.exe",
+    "notepad": "notepad.exe", "calculator": "CalculatorApp.exe",
+    "paint": "mspaint.exe", "explorer": "explorer.exe",
+    "vscode": "Code.exe", "vs code": "Code.exe", "visual studio code": "Code.exe",
+    "word": "WINWORD.EXE", "excel": "EXCEL.EXE",
+    "powerpoint": "POWERPNT.EXE", "outlook": "OUTLOOK.EXE",
+    "terminal": "WindowsTerminal.exe", "cmd": "cmd.exe",
+    "task manager": "Taskmgr.exe",
+}
+
+# ── Memory / learning patterns ───────────────────────────────────────────────
+_REMEMBER_CMD = re.compile(
+    r'\b(?:remember\s+(?:that\s+)?|note\s+(?:karo?|down)\s+(?:ki\s+)?|'
+    r'yaad\s+rakh(?:o|na|le|lo)\s+(?:ki\s+)?)(.+)'
+    r'|(?:याद\s+रख(?:ो|ना|\s+लो)\s+(?:कि\s+)?|नोट\s+करो?\s+(?:कि\s+)?)(.+)',
+    re.IGNORECASE,
+)
+_RECALL_CMD = re.compile(
+    r'\b(?:what\s+do\s+you\s+remember|kya\s+yaad\s+hai|show\s+(?:your\s+)?memor(?:y|ies))\b'
+    r'|(?:क्या\s+याद\s+है|तुम्हें\s+क्या\s+याद)',
+    re.IGNORECASE,
+)
+
+# ── Volume / system control patterns ─────────────────────────────────────────
+_VOL_UP_CMD = re.compile(
+    r'\b(?:volume\s+(?:up|badhao?|increase)|awaaz\s+badhao?|sound\s+(?:up|badhao?))\b'
+    r'|(?:आवाज़?\s+बढ़ाओ?|वॉल्यूम\s+(?:बढ़ाओ?|अप))',
+    re.IGNORECASE,
+)
+_VOL_DOWN_CMD = re.compile(
+    r'\b(?:volume\s+(?:down|kam|ghatao?|decrease)|awaaz\s+kam|sound\s+(?:down|kam))\b'
+    r'|(?:आवाज़?\s+कम|वॉल्यूम\s+(?:कम|डाउन))',
+    re.IGNORECASE,
+)
+_MUTE_CMD = re.compile(
+    r'\b(?:mute|silent\s+karo?|awaaz\s+band)\b|(?:म्यूट|आवाज़?\s+बंद)',
+    re.IGNORECASE,
+)
+_SCREENSHOT_CMD = re.compile(
+    r'\b(?:screenshot|screen\s*shot|ss\s+lo)\b|(?:स्क्रीनशॉट)',
+    re.IGNORECASE,
+)
+_LOCK_CMD = re.compile(
+    r'\b(?:lock\s+(?:the\s+)?(?:pc|computer|screen|system)|pc\s+lock)\b'
+    r'|(?:कंप्यूटर\s+लॉक|स्क्रीन\s+लॉक|लॉक\s+करो?)',
+    re.IGNORECASE,
+)
+
+# ── Timer / reminder patterns ────────────────────────────────────────────────
+_TIMER_CMD = re.compile(
+    r'(?:(\d+)\s*(?:minute|min|मिनट)|(\d+)\s*(?:second|sec|सेकंड))'
+    r'.{0,20}?(?:timer|reminder|yaad\s+dila|alarm|टाइमर|रिमाइंडर|याद\s+दिला)'
+    r'|(?:timer|alarm|टाइमर)\s*.{0,10}?(?:(\d+)\s*(?:minute|min|मिनट)|(\d+)\s*(?:second|sec|सेकंड))',
     re.IGNORECASE,
 )
 
@@ -217,17 +287,142 @@ def _extract_play_query(text: str):
 
 
 class SystemController:
-    """Intercepts open/launch commands and executes them on Windows."""
+    """Intercepts open/close/volume/screenshot/lock commands and executes them."""
 
     def handle_command(self, text: str) -> str | None:
         """
         Returns a Hinglish response if a system command was found+executed,
         or None if the message is not a system command (let the AI handle it).
+        Order matters: close → volume → screenshot → lock → open.
         """
+        # Close app (must run before open — "band karo" vs "kholo")
+        m = _CLOSE_CMD.search(text)
+        if m:
+            target = next((g for g in m.groups() if g), "").strip(" .?!,")
+            if target:
+                return self._close_app(target.lower())
+
+        if _VOL_UP_CMD.search(text):
+            return self._volume("up")
+        if _VOL_DOWN_CMD.search(text):
+            return self._volume("down")
+        if _MUTE_CMD.search(text):
+            return self._volume("mute")
+
+        if _SCREENSHOT_CMD.search(text):
+            return self._screenshot()
+
+        if _LOCK_CMD.search(text):
+            return self._lock()
+
         target = self._extract_target(text)
         if not target:
             return None
         return self._resolve(target.strip().lower())
+
+    # ── Memory / learning (handled by app with RAG engine) ───────────────────
+
+    def handle_memory_command(self, text: str):
+        """
+        Returns ("remember", fact) or ("recall", "") if a memory command
+        is detected, else None. The app executes it against the RAG engine.
+        """
+        m = _REMEMBER_CMD.search(text)
+        if m:
+            fact = next((g for g in m.groups() if g), "").strip(" .?!,")
+            if len(fact) >= 3:
+                return ("remember", fact)
+        if _RECALL_CMD.search(text):
+            return ("recall", "")
+        return None
+
+    # ── Timer (scheduled by app with QTimer) ──────────────────────────────────
+
+    def handle_timer_command(self, text: str):
+        """Returns seconds (int) if a timer/reminder command is found, else None."""
+        m = _TIMER_CMD.search(text)
+        if not m:
+            return None
+        mins  = m.group(1) or m.group(3)
+        secs  = m.group(2) or m.group(4)
+        if mins:
+            return int(mins) * 60
+        if secs:
+            return int(secs)
+        return None
+
+    # ── Close / volume / screenshot / lock implementations ───────────────────
+
+    def _close_app(self, target: str) -> str:
+        # Resolve target → process name
+        proc = _PROC_NAMES.get(target)
+        if not proc:
+            key = max((k for k in _PROC_NAMES if k in target or target in k),
+                      key=len, default=None)
+            proc = _PROC_NAMES.get(key) if key else None
+        if not proc:
+            proc = target.replace(" ", "") + ".exe"
+        try:
+            r = subprocess.run(
+                ["taskkill", "/IM", proc, "/F"],
+                capture_output=True, timeout=10,
+            )
+            if r.returncode == 0:
+                return f"Sir, {target} band kar diya."
+            return f"Sir, {target} chal hi nahi raha tha."
+        except Exception as e:
+            return f"Sir, {target} band nahi hua: {e}"
+
+    def _volume(self, action: str) -> str:
+        import ctypes
+        VK = {"mute": 0xAD, "down": 0xAE, "up": 0xAF}[action]
+        presses = 1 if action == "mute" else 5   # 5 presses ≈ 10% change
+        try:
+            for _ in range(presses):
+                ctypes.windll.user32.keybd_event(VK, 0, 0, 0)
+                ctypes.windll.user32.keybd_event(VK, 0, 2, 0)
+            return {"up":   "Sir, volume badha diya.",
+                    "down": "Sir, volume kam kar diya.",
+                    "mute": "Sir, mute kar diya."}[action]
+        except Exception as e:
+            return f"Sir, volume change nahi hua: {e}"
+
+    def _screenshot(self) -> str:
+        from datetime import datetime as _dt
+        out_dir = Path.home() / "Pictures" / "JARVIS_Screenshots"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out = out_dir / f"jarvis_ss_{_dt.now().strftime('%Y%m%d_%H%M%S')}.png"
+        try:
+            from PIL import ImageGrab
+            ImageGrab.grab().save(str(out))
+            return f"Sir, screenshot le liya — {out.name} Pictures mein save hai."
+        except ImportError:
+            pass
+        except Exception as e:
+            return f"Sir, screenshot fail ho gaya: {e}"
+        # Fallback: PowerShell screen capture
+        try:
+            ps = (
+                "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; "
+                "$b = New-Object Drawing.Bitmap([Windows.Forms.Screen]::PrimaryScreen.Bounds.Width, "
+                "[Windows.Forms.Screen]::PrimaryScreen.Bounds.Height); "
+                "[Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); "
+                f"$b.Save('{out}')"
+            )
+            subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                           capture_output=True, timeout=15)
+            return f"Sir, screenshot le liya — {out.name} Pictures mein save hai."
+        except Exception as e:
+            return f"Sir, screenshot fail ho gaya: {e}"
+
+    def _lock(self) -> str:
+        try:
+            subprocess.run(
+                ["rundll32.exe", "user32.dll,LockWorkStation"], timeout=5
+            )
+            return "Sir, system lock kar raha hoon. Milte hain!"
+        except Exception as e:
+            return f"Sir, lock nahi hua: {e}"
 
     def handle_browser_command(self, text: str):
         """

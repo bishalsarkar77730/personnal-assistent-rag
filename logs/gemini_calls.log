@@ -57,3 +57,9 @@
 2026-05-24 11:34:48  WARNING   OLLAMA FAIL  ConnectError: [WinError 10061] No connection could be made because the target machine actively refused it — falling back to Gemini
 2026-05-24 11:34:48  INFO      GEMINI CALL  → 'तू लिख के लेले'
 2026-05-24 11:34:52  INFO      GEMINI REPLY ← 177 chars | 'Arey Sir! Aap bol rahe hain toh likh ke lene ki kya zaroorat hai? Mere database mein toh aapki har b'
+2026-06-11 12:17:10  WARNING   OLLAMA FAIL  ConnectError: [WinError 10061] No connection could be made because the target machine actively refused it — falling back to Gemini
+2026-06-11 12:17:10  INFO      GEMINI CALL  → 'क्या कर रहे हो'
+2026-06-11 12:17:13  INFO      GEMINI REPLY ← 186 chars | 'Kuch nahi Sir, bas aapke commands ka wait kar raha hoon aur background mein system processes ko moni'
+2026-06-11 12:17:39  WARNING   OLLAMA FAIL  ConnectError: [WinError 10061] No connection could be made because the target machine actively refused it — falling back to Gemini
+2026-06-11 12:17:39  INFO      GEMINI CALL  → 'क्या चल रहा है सिस्टम प्रोसेस पर'
+2026-06-11 12:17:43  INFO      GEMINI REPLY ← 475 chars | 'Sir, abhi main aapke system ke live processes ko directly monitor nahi kar pa raha hoon, kyunki mere'

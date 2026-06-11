@@ -264,6 +264,46 @@ class RAGEngine:
         results = self.retrieve(query, top_k=3)
         return "\n---\n".join(r["text"] for r in results) if results else ""
 
+    MEMORY_FILE = "learned_memories.txt"
+
+    def learn_fact(self, fact: str) -> int:
+        """
+        Permanently learn a fact told by the user ("yaad rakho ...").
+        Appends to the memories file (static layer — never expires) and
+        re-indexes incrementally. Returns total memory count.
+        """
+        path = os.path.join(self.knowledge_dir, self.MEMORY_FILE)
+        stamp = datetime.now().strftime("%d %B %Y, %I:%M %p")
+        entry = f"[Memory saved on {stamp}] {fact.strip()}"
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(entry + "\n\n")
+        if self._vec:
+            self._upsert_file(self.MEMORY_FILE, "static", incremental=True)
+        else:
+            self._rebuild_bm25()
+        return self.memory_count()
+
+    def memory_count(self) -> int:
+        path = os.path.join(self.knowledge_dir, self.MEMORY_FILE)
+        if not os.path.exists(path):
+            return 0
+        with open(path, "r", encoding="utf-8") as f:
+            return sum(1 for line in f if line.strip().startswith("[Memory"))
+
+    def recall_memories(self, query: str = "", limit: int = 5) -> list:
+        """Return saved memories — most relevant to query, or most recent."""
+        path = os.path.join(self.knowledge_dir, self.MEMORY_FILE)
+        if not os.path.exists(path):
+            return []
+        with open(path, "r", encoding="utf-8") as f:
+            memories = [ln.strip() for ln in f if ln.strip().startswith("[Memory")]
+        if not query:
+            return memories[-limit:]
+        results = self.retrieve(query, top_k=limit)
+        relevant = [r["text"] for r in results
+                    if r.get("source") == self.MEMORY_FILE]
+        return relevant or memories[-limit:]
+
     def save_web_result(self, query: str, content: str) -> str:
         """Save a web search result to the live layer and index immediately."""
         safe = re.sub(r"[^\w\s-]", "", query)[:40].strip().replace(" ", "_")

@@ -1,3 +1,3 @@
-2026/05/24-11:45:41.254 5dfc Reusing MANIFEST F:\assistant\browser_data\IndexedDB\https_music.youtube.com_0.indexeddb.leveldb/MANIFEST-000001
-2026/05/24-11:45:41.255 5dfc Recovering log #9
-2026/05/24-11:45:41.257 5dfc Reusing old log F:\assistant\browser_data\IndexedDB\https_music.youtube.com_0.indexeddb.leveldb/000009.log 
+2026/05/24-11:47:39.123 db8 Reusing MANIFEST F:\assistant\browser_data\IndexedDB\https_music.youtube.com_0.indexeddb.leveldb/MANIFEST-000001
+2026/05/24-11:47:39.123 db8 Recovering log #9
+2026/05/24-11:47:39.126 db8 Reusing old log F:\assistant\browser_data\IndexedDB\https_music.youtube.com_0.indexeddb.leveldb/000009.log 

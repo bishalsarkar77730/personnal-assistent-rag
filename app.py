@@ -1036,6 +1036,29 @@ class JarvisMainWindow(QMainWindow):
             elif act == "prev":
                 browser.skip_prev()
 
+    def _respond_directly(self, response: str, log_tag: str = "System"):
+        """Show a JARVIS bubble + speak it, without calling the AI."""
+        self.chat_display.insertHtml(styles.get_jarvis_bubble(response))
+        self._scroll_chat()
+        self.console_logs.append(f"[{log_tag}] {response}")
+        if self.voice_output_enabled:
+            self._listening_after_response = True
+            self.tts_worker = TTSWorker(response, self.voice_engine)
+            self.tts_worker.audio_ready.connect(self.play_vocal_response)
+            self.tts_worker.error_occurred.connect(
+                lambda e: self.console_logs.append(f"[Vocalizer Error] {e}")
+            )
+            self.tts_worker.start()
+        else:
+            self._start_active_listening()
+
+    def _on_timer_done(self, seconds: int):
+        mins = seconds // 60
+        label = f"{mins} minute" if mins else f"{seconds} second"
+        self._respond_directly(
+            f"Sir! Aapka {label} ka timer poora ho gaya. ⏰", log_tag="Timer"
+        )
+
     def send_chat_message(self):
         msg = self.chat_input.text().strip()
         if not msg:
@@ -1045,42 +1068,58 @@ class JarvisMainWindow(QMainWindow):
         self.chat_display.insertHtml(styles.get_user_bubble(msg))
         self._scroll_chat()
 
-        # Check for system commands before hitting the AI
-        sys_response = self.sys_controller.handle_command(msg)
-        if sys_response is not None:
-            self.chat_display.insertHtml(styles.get_jarvis_bubble(sys_response))
-            self._scroll_chat()
-            self.console_logs.append(f"[System] {sys_response}")
-            if self.voice_output_enabled:
-                self._listening_after_response = True
-                self.tts_worker = TTSWorker(sys_response, self.voice_engine)
-                self.tts_worker.audio_ready.connect(self.play_vocal_response)
-                self.tts_worker.error_occurred.connect(
-                    lambda e: self.console_logs.append(f"[Vocalizer Error] {e}")
+        # 1 — Memory commands: "yaad rakho X" / "remember X" / "kya yaad hai"
+        mem = self.sys_controller.handle_memory_command(msg)
+        if mem is not None:
+            kind, payload = mem
+            if kind == "remember":
+                count = self.rag_engine.learn_fact(payload)
+                self.kb_status.setText(self._kb_status_text())
+                self._respond_directly(
+                    f"Sir, yaad rakh liya: \"{payload}\". "
+                    f"Ab mere paas total {count} memories hain.",
+                    log_tag="Memory",
                 )
-                self.tts_worker.start()
-            else:
-                self._start_active_listening()
+            else:  # recall
+                memories = self.rag_engine.recall_memories(limit=5)
+                if memories:
+                    listing = "<br/>".join(f"• {m}" for m in memories)
+                    self._respond_directly(
+                        f"Sir, yeh meri recent memories hain:<br/>{listing}",
+                        log_tag="Memory",
+                    )
+                else:
+                    self._respond_directly(
+                        "Sir, abhi tak aapne mujhe kuch yaad rakhne ko nahi kaha. "
+                        "Bas boliye 'yaad rakho ...' aur main kabhi nahi bhoolunga!",
+                        log_tag="Memory",
+                    )
             return
 
-        # Check for browser / media commands
+        # 2 — Timer: "5 minute ka timer lagao"
+        secs = self.sys_controller.handle_timer_command(msg)
+        if secs:
+            QTimer.singleShot(secs * 1000, lambda: self._on_timer_done(secs))
+            mins = secs // 60
+            label = f"{mins} minute" if mins else f"{secs} second"
+            self._respond_directly(
+                f"Sir, {label} ka timer set kar diya. Time hone par bata doonga!",
+                log_tag="Timer",
+            )
+            return
+
+        # 3 — System commands: open/close apps, volume, screenshot, lock
+        sys_response = self.sys_controller.handle_command(msg)
+        if sys_response is not None:
+            self._respond_directly(sys_response, log_tag="System")
+            return
+
+        # 4 — Browser / media commands
         browser_result = self.sys_controller.handle_browser_command(msg)
         if browser_result is not None:
             response, action = browser_result
             self._handle_browser_action(action)
-            self.chat_display.insertHtml(styles.get_jarvis_bubble(response))
-            self._scroll_chat()
-            self.console_logs.append(f"[Browser] {response}")
-            if self.voice_output_enabled:
-                self._listening_after_response = True
-                self.tts_worker = TTSWorker(response, self.voice_engine)
-                self.tts_worker.audio_ready.connect(self.play_vocal_response)
-                self.tts_worker.error_occurred.connect(
-                    lambda e: self.console_logs.append(f"[Vocalizer Error] {e}")
-                )
-                self.tts_worker.start()
-            else:
-                self._start_active_listening()
+            self._respond_directly(response, log_tag="Browser")
             return
 
         # Set Arc Reactor to Thinking state
