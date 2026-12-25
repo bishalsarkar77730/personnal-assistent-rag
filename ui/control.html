@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Nova on your screen</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="control.css">
+<script type="module" src="control.js"></script>
+</head>
+<body>
+<svg width="0" height="0" hidden aria-hidden="true">
+  <symbol id="i-send" viewBox="0 0 20 20"><path d="M10 16V4.5M5 9.5l5-5 5 5"/></symbol>
+</svg>
+<main class="panel ticks" id="panel" data-status="looking" hidden>
+  <div class="bar">
+    <span class="dot"></span>
+    <div class="words">
+      <p class="task" id="task"></p>
+      <p class="step" id="step" aria-live="polite"></p>
+    </div>
+    <button type="button" class="outline halt" id="halt">Stop</button>
+  </div>
+  <form class="more" id="more" autocomplete="off">
+    <input id="entry" type="text" maxlength="2000" spellcheck="false" aria-label="Another instruction" placeholder="Change it, or add something">
+    <button type="submit" class="icon-button" aria-label="Send" title="Send (Enter)"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+  </form>
+  <div class="choice" id="choice" role="group" aria-labelledby="step" hidden>
+    <button type="button" class="outline" id="no">No</button>
+    <button type="button" class="solid" id="yes">Yes, do it</button>
+  </div>
+  <p class="problem" id="problem" role="alert" hidden></p>
+</main>
+</body>
+</html>

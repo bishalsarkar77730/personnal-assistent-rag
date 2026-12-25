@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "browser-bar",
+  "description": "Toolbar of the built-in browser; the page itself has no access",
+  "webviews": [
+    "browser-bar"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-browser-nav",
+    "allow-browser-go",
+    "allow-media"
+  ]
+}

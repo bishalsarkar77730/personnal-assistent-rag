@@ -1,0 +1,334 @@
+# Visible while writing the matcher. Clock fixed at 2026-03-11 10:00, a Wednesday.
+resume pdf dhundo	find_file	resume/pdf/
+find my invoice	find_file	invoice//
+mere laptop mein budget excel file dhundo	find_file	budget/spreadsheet/
+latest screenshot kholo	open_file	screenshot/image/newest
+open the newest pdf in downloads	open_file	downloads/pdf/newest
+tara ki photo dikhao	find_file	tara/image/
+रिज्यूम फाइल खोलो	open_file	रिज्यूम//
+pizza recipe dhundo	search	pizza recipe
+search machine learning basics	search	machine learning basics
+search tara photo online	search	tara photo online
+youtube pe cooking video dhundo	search	youtube pe cooking video
+show me a picture of a black hole	chat	
+open report.pdf	open_file	report/pdf/
+summarise the budget report pdf	read_file	budget report/pdf/
+project proposal document padho	read_file	project proposal/document/
+summarize the french revolution	chat	
+is pdf ko padho	chat	
+file mat kholo	chat	
+tara folder kholo	open_file	tara/folder/
+photos kholo	open	photos
+excel kholo	open	excel
+documents kholo	open	documents
+resume kholo	open_file	resume//
+find my phone	chat	
+open number 2	open_result	2
+dusra wala kholo	open_result	2
+pehla kholo	open_result	1
+open the first one	open_result	1
+दूसरा वाला खोलो	open_result	2
+volume 40 percent karo	set_volume	40
+set volume to 40	set_volume	40
+volume full karo	set_volume	100
+volume 10 percent badhao	volume_up	
+volume 5000 karo	chat	
+brightness badhao	brightness_up	
+screen ki roshni kam karo	brightness_down	
+ब्राइटनेस 50 करो	set_brightness	50
+kamre ki roshni kam karo	chat	
+battery kitni hai	system_status	
+system status	system_status	
+what is ram	chat	
+pc shutdown karo	power	shutdown
+shutdown	power	shutdown
+restart karo	power	restart
+turn off the computer	power	shutdown
+kampyutar ko sleep mode mein daal do	power	sleep
+laptop band hai	chat	
+pc shutdown mat karo	chat	
+I could not sleep last night	chat	
+show desktop	show_desktop	
+sab minimize karo	show_desktop	
+245 ka 18 percent	calculate	44.1
+18% of 245	calculate	44.1
+25*4+10	calculate	110
+12 plus 7 into 3	calculate	33
+पचास में से बीस घटाओ	calculate	30
+0.1 + 0.2	calculate	0.3
+10 divided by 0	chat	
+24/7	chat	
+what is 24/7	chat	
+12/05/2001	chat	
+555-1234	chat	
++91 98765 43210	chat	
+200 - 10%	calculate	180
+2 lakh ka 5 percent	calculate	10000
+calculate 24/7	calculate	3.428571
+kal subah 8 baje yaad dilana doctor ke paas jaana hai	chat	
+remind me at 5:30 pm to call mom	chat	
+shaam 6 baje ka alarm	chat	
+parso dopahar 2 baje meeting ka reminder laga do	chat	
+remind me at 9 am to stretch	chat	
+18:45 pe yaad dilana gym jaana hai	chat	
+aaj raat 12 baje yaad dilana birthday wish karna hai	chat	
+remind me at 5 pm to take a 10 minute walk	chat	
+remind me in 10 minutes to join the 5 pm call	chat	
+somvar ko subah 9 baje yaad dilana report bhejni hai	chat	
+saade 5 baje yaad dilana bus pakadni hai	chat	
+1.5 ghante ka timer	chat	
+how do I set a 5 minute timer	chat	
+the alarm rang at 6 am	chat	
+remind me every day at 8 am to take medicine	chat	
+timer cancel karo	chat	
+reminders dikhao	chat	
+todo mein doodh lana add karo	chat	
+add buy milk to my list	chat	
+टूडू में दूध लाना ऐड करो	chat	
+todo dikhao	chat	
+doodh lana ho gaya	chat	
+दूध लाना हो गया	chat	
+mood kharab ho gaya	chat	
+khana ho gaya	chat	
+aaj mausam kaisa hai	weather	
+Pune ka mausam	weather	Pune
+weather in Delhi	weather	Delhi
+दिल्ली का मौसम कैसा है	weather	दिल्ली
+mausam acha hai	chat	
+barish ho rahi hai	chat	
+good morning	chat	
+briefing	chat	
+aaj ka plan batao	chat	
+chup	stop_talking	
+stop	stop_talking	
+bas karo	stop_talking	
+stop talking	stop_talking	
+haan	yes	
+yes	yes	
+ok	yes	
+kar do	yes	
+हाँ	yes	
+nahi	no	
+no	no	
+cancel	no	
+rehne do	no	
+नहीं	no	
+mera pan card ka pdf kahan hai	find_file	pan card/pdf/
+shaadi ki photos dhundo	find_file	shaadi/image/
+biology assignment ki ppt kholo	open_file	biology assignment/presentation/
+open my latest excel file	open_file	/spreadsheet/newest
+can you find the lease agreement document	find_file	lease agreement/document/
+last wali screenshot dikhao	open_file	screenshot/image/newest
+rent agreement file padhkar sunao	read_file	rent agreement//
+give me a summary of the annual report pdf	read_file	annual report/pdf/
+annual report pdf ka summary batao	read_file	annual report/pdf/
+पासपोर्ट की फोटो ढूंढो	find_file	पासपोर्ट/image/
+goa trip ka video chalao	chat	
+search flights to goa	search	flights to goa
+best budget phone dhundo	search	best budget phone
+find me a good restaurant nearby	chat	
+third result kholo	open_result	3
+4 number wali file kholo	open_result	4
+awaaz 50 kar do	set_volume	50
+volume thoda kam karo	volume_down	
+volume ko 25 pe rakho	set_volume	25
+increase brightness	brightness_up	
+brightness full kar do	set_brightness	100
+reduce the screen brightness to 30%	set_brightness	30
+ram kitni use ho rahi hai	system_status	
+how much battery is left	system_status	
+kitna storage bacha hai	system_status	
+switch off my laptop	power	shutdown
+system reboot kar do	power	restart
+pc ko sula do	power	sleep
+shut down my computer please	power	shutdown
+desktop dikhao	show_desktop	
+saari windows minimize kar do	show_desktop	
+35 times 12	calculate	420
+1200 ka 5% kitna hoga	calculate	60
+what's 99 minus 45	calculate	54
+450 ko 9 se divide karo	calculate	50
+kitna hota hai 17 plus 28	calculate	45
+50 percent of 80 plus 10	calculate	50
+kal dopahar 3 baje yaad dilana bank jaana hai	chat	
+mujhe shaam 7 baje yaad dila dena ki gym jaana hai	chat	
+subah 5 baje ka alarm laga do	chat	
+set a reminder for tomorrow 10 am to submit the form	chat	
+remind me about the meeting at 3:45 pm	chat	
+friday ko 11 baje yaad dilana rent dena hai	chat	
+wake me up at 7 am tomorrow	chat	
+alarm band kar do	chat	
+saare reminders delete karo	chat	
+kaunse reminders hai	chat	
+do I have any reminders	chat	
+grocery list mein aloo pyaz daal do	chat	
+add call the dentist to my todo list	chat	
+meri todo list batao	chat	
+pending tasks dikhao	chat	
+bijli ka bill bharna ho gaya	chat	
+call the dentist complete ho gaya	chat	
+bangalore ka weather	weather	bangalore
+will it rain in Chennai tomorrow	weather	Chennai
+kal barish hogi kya	weather	
+temperature kitna hai	weather	
+how's the weather today	weather	
+aaj ka schedule batao	chat	
+bas bas	stop_talking	
+be quiet	stop_talking	
+haan kar do	yes	
+theek hai	yes	
+nahi mat karo	no	
+no thanks	no	
+bhai mujhe neend nahi aa rahi	chat	
+I sleep around 11 pm	chat	
+my flight is at 6:30 am tomorrow	chat	
+what is the best way to organise files	chat	
+kya tumhe cricket pasand hai	chat	
+laptop kharidna hai 60000 tak	chat	
+screen time kam kaise karu	chat	
+he works at a power company	chat	
+the weather was terrible on our trip	chat	
+rain makes me happy	chat	
+I have a list of problems with this	chat	
+tell me about brightness in photography	chat	
+restart my career at 35 is it possible	chat	
+kaam ho gaya	chat	
+sab theek ho gaya	chat	
+python mein list mein element kaise add karte hai	chat	
+what is an excel macro	chat	
+write a summary of world war 2	chat	
+the first one was funny	chat	
+no idea what to cook today	chat	
+yes but explain more	chat	
+stop being so formal	chat	
+main 5 baje uthta hu	chat	
+mere paas 2 bhai aur 3 behen hai	chat	
+ratio 3:2 ka matlab kya hai	chat	
+call me at 98765-43210	chat	
+version 1.2.3 install karna hai	chat	
+meri photo kaisi lag rahi hai	chat	
+document likhne mein help karo	chat	
+alarm kaise lagate hai	chat	
+computer ka itihas batao	chat	
+aaj mera plan cancel ho gaya	chat	
+mausam vibhag kya karta hai	chat	
+mujhe kal office jaana hai	chat	
+the project folder structure is confusing	chat	
+I read a great document yesterday	chat	
+she showed me a photo of her dog	chat	
+meri photo delete ho gayi	chat	
+file system corrupt ho gaya	chat	
+battery khatam ho gayi	chat	
+mera battery kharab hai	chat	
+volume of a cube with side 5	chat	
+I turned off the computer already	chat	
+laptop band ho gaya apne aap	chat	
+computer science mein admission lena hai	chat	
+restart	power	restart
+sleep is important for health	chat	
+the system is down	chat	
+power of 2 kya hoti hai	chat	
+desktop aur laptop mein kya fark hai	chat	
+maine 5 baje chai pi	chat	
+remind yourself that you are great	chat	
+usne mujhe yaad dilaya ki 5 baje meeting thi	chat	
+timer kaise kaam karta hai	chat	
+3 idiots kaisi movie hai	chat	
+9 to 5 job boring hai	chat	
+2020-21 mein kya hua tha	chat	
+mera score 45/50 aaya	chat	
+score 3-1 tha	chat	
+my number is 9876543210	chat	
+fifty shades of grey	chat	
+add some humor to your answers	chat	
+can you add more detail to this	chat	
+put it on the table	chat	
+todo apps kaun se ache hai	chat	
+done with this topic	chat	
+I am done	chat	
+well done	chat	
+mark twain kaun tha	chat	
+mark my words	chat	
+weather app kaise banate hai	chat	
+london mein rehna mehnga hai	chat	
+delhi ka khana mast hota hai	chat	
+no way	chat	
+yes sir	yes	
+ok bye	chat	
+okay tell me more	chat	
+cancel culture kya hai	chat	
+bas ab bahut hua yaar	chat	
+haan mujhe pata hai	chat	
+nahi mujhe nahi chahiye ye	chat	
+second hand car lena sahi hai kya	chat	
+pehla pyaar kaisa hota hai	chat	
+open minded log acche hote hai	chat	
+open heart surgery kya hai	chat	
+show me the money	chat	
+dikhao kya kar sakte ho	chat	
+find the derivative of x squared	chat	
+padho likho aage badho	chat	
+hindi mein padhna hai mujhe	chat	
+mujhe tax file karna hai	chat	
+it is not raining here	chat	
+barish mein bheegna pasand hai	chat	
+garmi bahut hai aaj	chat	
+plan b kya hai	chat	
+aaj ka plan flop ho gaya	chat	
+sab log chale gaye	chat	
+light band karo	chat	
+fan band kar do	chat	
+tv band karo	chat	
+awaaz sun ke darr gaya	chat	
+roshni ek ladki ka naam hai	chat	
+Roshni ko call karo	chat	
+raat ko 2 baje tak padhai ki	chat	
+alarm baja tha subah 6 baje	chat	
+kal 5 baje milte hai	chat	
+meeting 3 baje hai yaad rakhna	remember	meeting 3 baje hai
+mujhe 10 minute mein nikalna hai	chat	
+5 star hotel	chat	
+1st position aayi meri	chat	
+100 crore ki movie thi	chat	
+4 log 5 din mein kitna kaam karenge	chat	
+10 - 15 log aayenge	chat	
+do aur do chaar hote hai	chat	
+photo editing kaise sikhu	chat	
+video call karna hai	chat	
+excel seekhna hai mujhe	chat	
+folder kya hota hai	chat	
+memory loss ka ilaaj	chat	
+ram mandir kab bana	chat	
+charge kitna hai doctor ka	chat	
+disk brake better hai kya	chat	
+status lagana hai whatsapp pe	chat	
+how much storage do I need	chat	
+shut the door	chat	
+turn off the lights	chat	
+go to sleep	chat	
+let me sleep on it	chat	
+chrome mat kholo	chat	
+laptop chalu karo	chat	
+आवाज़ धीरे करो	volume_down	
+volume dheere karo	volume_down	
+awaaz halki karo	volume_down	
+dheere dheere samjhao	chat	
+brightness dheere karo	brightness_down	
+yeh gaana slow hai	chat	
+pichhala gaana chala	prev	
+pichhala gaana chalao	prev	
+agala gaana chalao	next	
+aavaaz kam kar do	volume_down	
+aavaaz badha	volume_up	
+screen ki brightness kam kar do	brightness_down	
+aaj kya taarikh hai	date	
+samay kya hua hai	time	
+kitane baje hain	time	
+koi gaana baja do	play	
+gaana band karo	pause	
+screen shot le lo	screenshot	
+WhatsApp kholo	open	whatsapp
+yah kaam kaise karate hain	chat	
+battery kitani hai	system_status	
+mujhe hansaao	chat	
+PC ko lock kar do	lock	

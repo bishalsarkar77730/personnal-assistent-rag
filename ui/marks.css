@@ -1,0 +1,78 @@
+html,
+body {
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+.drawing {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: none;
+}
+
+.halo {
+  stroke: #070a10;
+  stroke-width: 7;
+  opacity: 0.55;
+}
+
+.line {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.note {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  inline-size: max-content;
+  max-inline-size: min(20rem, calc(100vw - 1rem));
+  max-block-size: calc(100vh - 1rem);
+  overflow: hidden;
+  padding: 0.5rem 0.875rem 0.5rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: var(--float);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border-radius: 6px;
+  background: var(--button);
+  color: var(--on-button);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.note:not(:has(.number)) {
+  padding-inline-start: 0.875rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawing g,
+  .note {
+    animation: arrive 160ms ease-out;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}

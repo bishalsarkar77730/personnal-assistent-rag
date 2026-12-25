@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "marks",
+  "description": "Click-through pointers in guide mode",
+  "windows": [
+    "marks"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-marks-state"
+  ]
+}

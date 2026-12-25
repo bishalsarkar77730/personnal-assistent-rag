@@ -1,0 +1,67 @@
+# Written before the new intents were implemented. Clock fixed at 2026-03-11 10:00, a Wednesday.
+meri passport wali photo dhundo	find_file	passport/image/
+where is my tax return pdf	find_file	tax return/pdf/
+computer mein physics notes ki file khojo	find_file	physics notes//
+सबसे नई फोटो दिखाओ	open_file	/image/newest
+open my marksheet pdf	open_file	marksheet/pdf/
+invoice wali excel sheet kholo	open_file	invoice/spreadsheet/
+read the contract document	read_file	contract/document/
+मीटिंग नोट्स वाली फाइल पढ़ो	read_file	मीटिंग नोट्स//
+open the third one	open_result	3
+teesra wala khol do	open_result	3
+volume 65 kar do	set_volume	65
+turn the volume down to 20 percent	set_volume	20
+आवाज़ 30 प्रतिशत करो	set_volume	30
+make the screen brighter	brightness_up	
+brightness 70 percent pe set karo	set_brightness	70
+dim the screen	brightness_down	
+laptop mein kitni battery bachi hai	system_status	
+कंप्यूटर बंद कर दो	power	shutdown
+laptop restart karo	power	restart
+put the computer to sleep	power	sleep
+minimize all windows	show_desktop	
+what is 15% of 2400	calculate	360
+100 me se 37 ghatao	calculate	63
+144 divided by 12	calculate	12
+12.5 * 8 - 3	calculate	97
+remind me tomorrow at 9 am to pay the electricity bill	chat	
+raat 10 baje dawai lene ki yaad dilana	chat	
+कल शाम 7 बजे याद दिलाना माँ को फोन करना है	chat	
+set an alarm for 6:30 am	chat	
+cancel my timer	chat	
+mere reminders batao	chat	
+add eggs to my shopping list	chat	
+todo list mein bijli ka bill bharna likh lo	chat	
+what is on my to do list	chat	
+mark buy milk as done	chat	
+mumbai mein aaj barish hogi kya	weather	mumbai
+what's the weather like in New York	weather	New York
+बाहर मौसम कैसा है	weather	
+morning briefing do	chat	
+shut up	stop_talking	
+चुप हो जाओ	stop_talking	
+ji haan	yes	
+nahi rehne do	no	
+how do I delete a pdf file permanently	chat	
+restart the router how	chat	
+mujhe file system samjhao	chat	
+why is my laptop battery draining so fast	chat	
+my order number is 9876543210	chat	
+I was born on 12-05-2001	chat	
+we are open 24/7	chat	
+mausam acha ho to ghumne chalein	chat	
+he shut down the company last year	chat	
+kal subah 8 baje meri train hai	chat	
+yes I went there yesterday	chat	
+no one likes losing	chat	
+the second one was better	chat	
+stop worrying about the exam	chat	
+how do I read a pdf in python	chat	
+brightness of a star is measured how	chat	
+I finished reading the book yesterday	chat	
+good morning jarvis	chat	
+write a function to add two numbers	chat	
+the documentary about sleep was great	chat	
+doodh kitne ka milta hai	chat	
+what does it mean to divide by zero	chat	
+मेरा कंप्यूटर बहुत धीमा चल रहा है	chat	

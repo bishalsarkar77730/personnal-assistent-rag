@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Nova</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<svg width="0" height="0" hidden aria-hidden="true">
+  <symbol id="i-chat" viewBox="0 0 20 20"><path d="M4 4h12a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H8.5L5 17.5v-3H4A1.5 1.5 0 0 1 2.5 13V5.5A1.5 1.5 0 0 1 4 4Z"/></symbol>
+  <symbol id="i-knowledge" viewBox="0 0 20 20"><path d="M10 5.5C8.5 4.4 6.2 4 3 4v11.5c3.2 0 5.5.4 7 1.5 1.5-1.1 3.8-1.5 7-1.5V4c-3.2 0-5.5.4-7 1.5ZM10 5.5V17"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 20 20"><path d="M3 6.5h6.5M14 6.5h3M3 13.5h3M10.5 13.5H17"/><circle cx="11.8" cy="6.5" r="2.2"/><circle cx="8.2" cy="13.5" r="2.2"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 20 20"><rect x="7.25" y="2.5" width="5.5" height="9" rx="2.75"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 20 20"><path d="M12.75 8.5V5.25a2.75 2.75 0 0 0-5.2-1.25M7.25 7.25v1.5a2.75 2.75 0 0 0 4.2 2.33M4.5 9.5a5.5 5.5 0 0 0 8.8 4.4M15.5 9.5a5.5 5.5 0 0 1-.55 2.4M10 15v2.5M3 3l14 14"/></symbol>
+  <symbol id="i-send" viewBox="0 0 20 20"><path d="M10 16V4.5M5 9.5l5-5 5 5"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 20 20"><rect x="6" y="6" width="8" height="8" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-close" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+  <symbol id="i-down" viewBox="0 0 20 20"><path d="M10 4v11.5M5 10.5l5 5 5-5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 20 20"><path d="M3.5 5.5h13M8 5.5v-2h4v2M5 5.5l.7 11.5h8.6L15 5.5M8.5 9v4.5M11.5 9v4.5"/></symbol>
+  <symbol id="i-find" viewBox="0 0 20 20"><path d="M8.5 17.5H6A1.5 1.5 0 0 1 4.5 16V4A1.5 1.5 0 0 1 6 2.5h5.5l4 4V8M11.5 2.5v4h4"/><circle cx="12.7" cy="13" r="2.7"/><path d="M14.7 15l2.3 2.3"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 20 20"><path d="M6 15.5a3.5 3.5 0 0 1-.3-7 4.5 4.5 0 0 1 8.7 1h.1a3 3 0 0 1 0 6Z"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 20 20"><path d="M3 8v4h3l4 3.5V4.5L6 8ZM13 7.5a3.5 3.5 0 0 1 0 5M15 5a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="i-window" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M2.5 7.5h15M5.3 5.5h.01M7.6 5.5h.01"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 20 20"><path d="M3 6.5V4.5A1.5 1.5 0 0 1 4.5 3H6.5M13.5 3h2A1.5 1.5 0 0 1 17 4.5v2M17 13.5v2a1.5 1.5 0 0 1-1.5 1.5h-2M6.5 17h-2A1.5 1.5 0 0 1 3 15.5v-2"/><circle cx="10" cy="10" r="3"/></symbol>
+  <symbol id="i-music" viewBox="0 0 20 20"><path d="M7.5 15V4.8l8-1.8v10.5"/><circle cx="5.5" cy="15" r="2"/><circle cx="13.5" cy="13.5" r="2"/></symbol>
+  <symbol id="i-pointer" viewBox="0 0 20 20"><path d="M4 3.5l4 12.5 2.3-5.2 5.2-2.3ZM11 11.5l4.5 4.5"/></symbol>
+  <symbol id="i-file" viewBox="0 0 20 20"><path d="M11.5 2.5H6A1.5 1.5 0 0 0 4.5 4v12A1.5 1.5 0 0 0 6 17.5h8a1.5 1.5 0 0 0 1.5-1.5V6.5ZM11.5 2.5v4h4"/></symbol>
+  <symbol id="i-text" viewBox="0 0 20 20"><path d="M11.5 2.5H6A1.5 1.5 0 0 0 4.5 4v12A1.5 1.5 0 0 0 6 17.5h8a1.5 1.5 0 0 0 1.5-1.5V6.5ZM11.5 2.5v4h4M7.5 10.5h5M7.5 13.5h5"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 8h14M3 12h14M8.5 8v8"/></symbol>
+  <symbol id="i-code" viewBox="0 0 20 20"><path d="M11.5 2.5H6A1.5 1.5 0 0 0 4.5 4v12A1.5 1.5 0 0 0 6 17.5h8a1.5 1.5 0 0 0 1.5-1.5V6.5ZM11.5 2.5v4h4M8.7 10.5L7 12.2l1.7 1.7M11.3 10.5l1.7 1.7-1.7 1.7"/></symbol>
+  <symbol id="i-image" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7" cy="8" r="1.3"/><path d="M3.5 14.5l3.5-3 2.5 2 3.5-3.5 4 3.5"/></symbol>
+  <symbol id="i-video" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M8.5 7.5v5l4-2.5Z"/></symbol>
+  <symbol id="i-slides" viewBox="0 0 20 20"><rect x="3" y="3.5" width="14" height="9.5" rx="1.5"/><path d="M10 13v4M7 17h6M7 10V8.5M10 10V6.5M13 10V7.5"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 20 20"><rect x="3" y="3.5" width="14" height="4" rx="1"/><path d="M4.5 7.5V16h11V7.5M8.5 11h3"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 20 20"><path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.5l2 2H16a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5Z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 20 20"><path d="M10 3.5L17.5 16.5h-15ZM10 8.5v3.5M10 14.3v.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 9.5v4M10 6.7v.01"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.7h2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 20 20"><path d="M11 2.5L4.5 11.5H10L9 17.5l6.5-9H10Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></symbol>
+</svg>
+
+<div class="shell" id="shell">
+  <div class="app" id="app" data-view="talk" data-active="false" data-still="false">
+    <aside class="side" aria-label="Nova">
+      <h1 class="brand"><img src="logo.svg" alt="" width="28" height="28"><span>Nova</span></h1>
+      <nav class="tabs" aria-label="Pages">
+        <button type="button" data-view="talk" title="Chat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span class="nav-label">Chat</span></button>
+        <button type="button" data-view="knowledge" title="Knowledge"><svg class="icon" aria-hidden="true"><use href="#i-knowledge"/></svg><span class="nav-label">Knowledge</span></button>
+        <button type="button" data-view="settings" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav-label">Settings</span></button>
+      </nav>
+      <div class="status" id="side-status">
+        <p class="status-now"><span class="dot"></span><span class="status-text" id="side-state">Starting</span></p>
+        <dl class="telemetry" id="telemetry" aria-label="This PC">
+          <div><dt><span aria-hidden="true">CPU</span><span class="unseen">Processor</span></dt><dd id="tel-cpu"></dd></div>
+          <div><dt><span aria-hidden="true">RAM</span><span class="unseen">Memory</span></dt><dd id="tel-ram"></dd></div>
+          <div id="tel-battery-row"><dt><span aria-hidden="true">BAT</span><span class="unseen">Battery<span id="tel-charging" hidden>, charging</span></span><svg class="icon" id="tel-bolt" aria-hidden="true" hidden><use href="#i-bolt"/></svg></dt><dd id="tel-battery"></dd></div>
+          <div class="long"><dt>Model</dt><dd id="tel-model"></dd></div>
+          <div class="long" id="tel-phone-row" hidden><dt>Phone</dt><dd id="tel-phone"></dd></div>
+          <div class="long" id="tel-game-row" hidden><dt>Game</dt><dd>mode on</dd></div>
+        </dl>
+      </div>
+    </aside>
+
+    <main class="pages">
+      <section class="page talk" id="talk" data-stage="empty" aria-labelledby="talk-title">
+        <header class="head">
+          <div class="head-inner">
+            <div class="strip" id="strip"></div>
+            <h2 id="talk-title">Chat</h2>
+            <button type="button" class="icon-button clear" id="clear" title="Clear chat" hidden><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg><span class="clear-label">Clear chat</span></button>
+          </div>
+        </header>
+        <div class="band" id="band" hidden></div>
+        <div class="scroll" id="scroll" tabindex="-1">
+          <div class="opening" id="opening">
+            <div class="stage" id="stage">
+              <div class="presence" id="presence">
+                <div class="core" id="core-box"><canvas id="core" aria-hidden="true"></canvas><img src="logo.svg" alt="" width="64" height="64"></div>
+                <p class="state" id="state"><span class="dot"></span><span id="state-text">Starting</span></p>
+              </div>
+            </div>
+            <div class="welcome">
+              <h3 class="greeting" id="greeting">Hello</h3>
+              <p class="opening-note" id="opening-note">Type or say it the way you would to a person, in Hindi, English or both.</p>
+              <div class="setup" id="setup" hidden><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p>Questions need a Gemini key or a model on this PC. Commands work without one.</p><button type="button" class="outline" id="setup-key">Add a key</button></div>
+              <ul class="examples" id="examples"></ul>
+            </div>
+          </div>
+          <ol class="log" id="log" aria-label="Messages"></ol>
+        </div>
+        <div class="desk">
+          <button type="button" class="latest" id="latest" hidden><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Latest</button>
+          <div class="confirm" id="confirm" role="group" aria-labelledby="confirm-text" hidden>
+            <p id="confirm-text"></p>
+            <div class="actions">
+              <button type="button" class="outline" id="confirm-no">No</button>
+              <button type="button" class="solid" id="confirm-yes">Yes, do it</button>
+            </div>
+          </div>
+          <form class="composer" id="composer">
+            <button type="button" class="icon-button" id="mic" aria-pressed="false" aria-label="Microphone" title="Turn the microphone on"><svg class="icon" aria-hidden="true"><use id="mic-shape" href="#i-mic-off"/></svg></button>
+            <textarea id="entry" rows="1" maxlength="8000" aria-label="Message to Nova" placeholder="Ask, or say what to do" autocomplete="off" spellcheck="false"></textarea>
+            <button type="button" class="round" id="stop" aria-label="Stop" title="Stop (Esc)" hidden><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg></button>
+            <button type="submit" class="round" id="send" aria-label="Send" title="Send (Enter)"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+          </form>
+          <p class="hint away" id="hint">Enter to send, Shift + Enter for a new line</p>
+        </div>
+      </section>
+
+      <section class="page" id="knowledge" aria-labelledby="knowledge-title" hidden>
+        <header class="head"><div class="head-inner"><h2 id="knowledge-title">Knowledge</h2></div></header>
+        <div class="body"><div class="column">
+          <section class="group" aria-labelledby="sources-title">
+            <header class="group-head"><h3 id="sources-title">What Nova can look up</h3></header>
+            <p class="group-note">Files and facts it may use when it answers you.</p>
+            <div class="card">
+              <div class="row"><span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg></span><div class="row-text"><p class="label">Files</p><p class="note" id="files-count"></p></div><div class="actions"><button type="button" class="outline" id="add-folder">Add a folder</button><button type="button" class="outline" id="add-files">Add files</button></div></div>
+              <div class="row"><span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-knowledge"/></svg></span><div class="row-text"><p class="label">Things you asked it to remember</p><p class="note" id="memories-count"></p></div></div>
+              <div class="row"><span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></span><div class="row-text"><p class="label">Stored in</p><p class="note path" id="knowledge-folder"></p></div><div class="actions"><button type="button" class="outline" id="knowledge-storage">Change</button></div></div>
+            </div>
+          </section>
+          <section class="group" aria-labelledby="search-title">
+            <header class="group-head"><h3 id="search-title">Search by meaning</h3></header>
+            <p class="group-note">Finds the right passage even when your words differ from the file&rsquo;s, in Hindi or English. Without it, Nova matches exact words only.</p>
+            <div class="card"><div class="row bundle" id="search-bundle"></div></div>
+          </section>
+          <section class="group" aria-labelledby="training-title">
+            <header class="group-head"><h3 id="training-title">Sorting your requests</h3></header>
+            <p class="group-note">A small model on this PC decides whether you are chatting, giving a command or asking a question. Training it uses the processor for a short while and sends nothing out.</p>
+            <div class="card"><div class="row bundle" id="training"></div></div>
+          </section>
+        </div></div>
+      </section>
+
+      <section class="page" id="settings" aria-labelledby="settings-title" hidden>
+        <header class="head"><div class="head-inner"><h2 id="settings-title">Settings</h2><p class="head-note">Saved as you change them</p></div></header>
+        <div class="body"><div class="split">
+          <nav class="sections" id="settings-nav" aria-label="Settings sections">
+            <button type="button" data-section="general">General</button>
+            <button type="button" data-section="ai">AI</button>
+            <button type="button" data-section="voice">Voice</button>
+            <button type="button" data-section="browser">Browser</button>
+            <button type="button" data-section="screen">Screen control</button>
+            <button type="button" data-section="guardrails">Guardrails</button>
+            <button type="button" data-section="phone">Phone</button>
+            <button type="button" data-section="storage">Storage</button>
+            <button type="button" data-section="privacy">Privacy</button>
+          </nav>
+          <label class="section-pick"><span class="unseen">Settings section</span><select id="section-pick"><option value="general">General</option><option value="ai">AI</option><option value="voice">Voice</option><option value="browser">Browser</option><option value="screen">Screen control</option><option value="guardrails">Guardrails</option><option value="phone">Phone</option><option value="storage">Storage</option><option value="privacy">Privacy</option></select></label>
+          <form class="column" id="settings-form" autocomplete="off">
+          <div class="groups section" data-section="general" hidden>
+            <section class="group" aria-labelledby="pc-title">
+              <header class="group-head"><h3 id="pc-title">This PC</h3></header>
+              <div class="card">
+                <div class="row field"><div class="row-text"><label for="start_with_windows">Start when Windows starts</label><p class="note" id="start-note">Nova waits in the tray, ready for your voice or the shortcut.</p></div><input class="switch" id="start_with_windows" name="start_with_windows" type="checkbox" role="switch" aria-describedby="start-note"></div>
+                <div class="row field paired"><div class="row-text"><label for="hotkey_enabled">Keyboard shortcut</label><p class="note" id="hotkey-note">Opens Nova from any app.</p></div><kbd id="hotkey-name" hidden></kbd><input class="switch" id="hotkey_enabled" name="hotkey_enabled" type="checkbox" role="switch" aria-describedby="hotkey-note"></div>
+                <div class="row field"><div class="row-text"><label for="pause_while_gaming">Pause while a game is full screen</label><p class="note" id="pause-note">Listening and background work stop until you leave the game.</p></div><input class="switch" id="pause_while_gaming" name="pause_while_gaming" type="checkbox" role="switch" aria-describedby="pause-note"></div>
+              </div>
+            </section>
+            <section class="group" aria-labelledby="weather-title">
+              <header class="group-head"><h3 id="weather-title">Weather</h3></header>
+              <div class="card">
+                <div class="row field"><div class="row-text"><label for="city">City</label><p class="note" id="city-note">Used when you ask about the weather without naming a place.</p></div><input class="wide" id="city" name="city" type="text" spellcheck="false" maxlength="80" placeholder="For example, Kolkata" aria-describedby="city-note"></div>
+              </div>
+            </section>
+            <section class="group" aria-labelledby="about-title">
+              <header class="group-head"><h3 id="about-title">About</h3></header>
+              <div class="card">
+                <div class="row field"><div class="row-text"><p class="label">Nova</p><p class="note">Personal assistant for Windows</p></div><span class="value" id="version"></span></div>
+              </div>
+            </section>
+          </div>
+          <div class="groups section" data-section="ai" hidden>
+            <section class="group" aria-labelledby="gemini-title">
+              <header class="group-head"><h3 id="gemini-title">Gemini</h3></header>
+              <div class="card">
+                <div class="row field stack" id="key-field"><div class="row-text"><label for="key">Gemini key</label><p class="note" id="key-state"></p></div>
+                  <div class="line-form" id="key-line"><input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-state key-error"><button type="button" class="outline" id="key-save">Check and save</button></div>
+                  <p class="problem" id="key-error" role="alert" hidden></p>
+                  <div class="actions" id="key-actions"><button type="button" class="link" id="key-get">Get a key from Google</button><button type="button" class="link" id="key-delete" hidden>Delete the saved key</button></div></div>
+                <div class="row field"><div class="row-text"><label for="gemini_model">Model</label><p class="note" id="gemini-note">The Gemini model that answers you.</p></div><input class="wide" id="gemini_model" name="gemini_model" type="text" spellcheck="false" aria-describedby="gemini-note"></div>
+              </div>
+            </section>
+            <section class="group" aria-labelledby="local-title">
+              <header class="group-head"><h3 id="local-title">Model on this PC</h3></header>
+              <p class="group-note">If you run Ollama, Nova can answer without Gemini.</p>
+              <div class="card">
+                <div class="row field"><div class="row-text"><label for="prefer_local">Try the model on this PC first</label><p class="note" id="prefer-note">Gemini is used only when it does not answer.</p></div><input class="switch" id="prefer_local" name="prefer_local" type="checkbox" role="switch" aria-describedby="prefer-note"></div>
+                <div class="row field"><div class="row-text"><label for="ollama_model">Ollama model</label></div><input class="wide" id="ollama_model" name="ollama_model" type="text" spellcheck="false"></div>
+                <div class="row field"><div class="row-text"><label for="ollama_url">Ollama address</label></div><input class="wide" id="ollama_url" name="ollama_url" type="url" spellcheck="false"></div>
+              </div>
+            </section>
+            <section class="group" aria-labelledby="web-title">
+              <header class="group-head"><h3 id="web-title">Web</h3></header>
+              <div class="card">
+                <div class="row field"><div class="row-text"><label for="web_search">Search the web when an answer needs it</label><p class="note" id="web-note">Only the words being searched for are sent.</p></div><input class="switch" id="web_search" name="web_search" type="checkbox" role="switch" aria-describedby="web-note"></div>
+              </div>
+            </section>
+          </div>
+          <div class="groups section" data-section="voice" hidden>
+            <section class="group" aria-labelledby="nova-voice-title">
+              <header class="group-head"><h3 id="nova-voice-title">Voice</h3></header>
+              <div class="card">
+                <div class="row field choice" role="radiogroup" aria-labelledby="voice_gender-label" aria-describedby="voice_gender-note"><div class="row-text"><p class="label" id="voice_gender-label">Nova&rsquo;s voice</p><p class="note" id="voice_gender-note">Changes the voice and how Nova speaks about itself.</p></div><div class="segments"><label><input type="radio" id="voice_gender-male" name="voice_gender" value="male">Male</label><label><input type="radio" id="voice_gender-female" name="voice_gender" value="female">Female</label></div></div>
+                <div class="row field"><div class="row-text"><label for="reply_in">Reply in</label><p class="note" id="reply_in-note">Automatic answers Hindi in Hindi and English in English.</p></div><select class="wide" id="reply_in" name="reply_in" aria-describedby="reply_in-note"><option value="auto">Automatic, the language you use</option><option value="hindi">Hindi</option><option value="hinglish">Hinglish</option><option value="english">English</option></select></div>
+              </div>
+            </section>
+            <section class="group" aria-labelledby="voice-title">
+              <header class="group-head"><h3 id="voice-title" tabindex="-1">Listening</h3></header>
+              <div class="card">
+                <div class="row field"><div class="row-text"><label for="voice_input">Listen for &ldquo;Hey Nova&rdquo;</label><p class="note" id="voice_input-note"></p></div><input class="switch" id="voice_input" name="voice_input" type="checkbox" role="switch" aria-describedby="voice_input-note"></div>
+                <div class="row field"><div class="row-text"><label for="speech_model">Speech recognition</label><p class="note" id="speech-note"></p></div><select class="wide" id="speech_model" name="speech_model" aria-describedby="speech-note"><option value="large">Best, uses the graphics card</option><option value="small">Good, slower</option><option value="base">Basic, smallest download</option></select></div>
+                <div class="row bundle" id="voice-bundle"></div>
+              </div>
+            </section>
+            <section class="group" aria-labelledby="speaking-title">
+              <header class="group-head"><h3 id="speaking-title">Speaking</h3></header>
+              <div class="card">
+                <div class="row field"><div class="row-text"><label for="voice_output">Read replies aloud</label><p class="note" id="voice_output-note"></p></div><input class="switch" id="voice_output" name="voice_output" type="checkbox" role="switch" aria-describedby="voice_output-note"></div>
+                <div class="row field"><div class="row-text"><label for="voice_from">Voice comes from</label></div><select class="wide" id="voice_from" name="voice_from"><option value="pc">This PC, faster</option><option value="internet">Microsoft&rsquo;s online voice</option></select></div>
+                <div class="row bundle" id="speech-bundle"></div>
+                <div class="row field"><div class="row-text"><label for="floating_core">Show Nova on screen while it listens and talks</label><p class="note" id="floating-note">Floats above other apps. Never appears during games.</p></div><input class="switch" id="floating_core" name="floating_core" type="checkbox" role="switch" aria-describedby="floating-note"></div>
+              </div>
+            </section>
+          </div>
+          <div class="groups section" data-section="browser" hidden>
+            <section class="group" aria-labelledby="browser-title">
+              <header class="group-head"><h3 id="browser-title" tabindex="-1">Browser</h3></header>
+              <div class="card">
+                <div class="row field"><div class="row-text"><label for="browser">Open websites, searches and music in</label></div><select class="wide" id="browser" name="browser" aria-describedby="browser-missing"></select></div>
+                <div class="row notice-row" id="browser-missing" hidden></div>
+              </div>
+            </section>
+          </div>
+          <div class="groups section" data-section="screen" hidden>
+            <section class="group" aria-labelledby="screen-title">
+              <header class="group-head"><h3 id="screen-title">Screen control</h3></header>
+              <div class="card">
+                <div class="row field"><div class="row-text"><label for="screen_control">Let Nova use the screen</label><p class="note" id="screen_control-note">It clicks and types in your apps, or points at what to click.</p></div><input class="switch" id="screen_control" name="screen_control" type="checkbox" role="switch" aria-describedby="screen_control-note screen-warning"></div>
+                <div class="row notice-row"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><p id="screen-warning">While it works, everything visible on that screen is sent to Gemini, so close private windows first. Press Esc, choose Stop or move the mouse to stop it.</p></div>
+              </div>
+            </section>
+          </div>
+          <div class="groups section" data-section="guardrails" hidden>
+            <section class="group" aria-labelledby="guardrails-title">
+              <header class="group-head"><h3 id="guardrails-title" tabindex="-1">What Nova may do</h3><button type="button" class="link" id="guard-restore">Restore the defaults</button></header>
+              <p class="group-note">Applies to everything you ask for here, by voice or from your phone.</p>
+              <div class="card">
+                <div class="rows-of" id="guard-choices"></div>
+              </div>
+            </section>
+            <section class="group" aria-labelledby="fixed-title">
+              <header class="group-head"><h3 id="fixed-title">Always needs your yes</h3></header>
+              <p class="group-note">Nova asks before each of these. You can also rule them out.</p>
+              <div class="card">
+                <div class="rows-of" id="guard-fixed"></div>
+                <div class="row notice-row"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><p>Nova never reads or types passwords, one-time codes or card numbers, and it cannot use windows that run as administrator. This cannot be turned off.</p></div>
+              </div>
+            </section>
+            <section class="group" aria-labelledby="guard-apps-title">
+              <header class="group-head"><h3 id="guard-apps-title">Apps Nova may not touch</h3></header>
+              <p class="group-note">It does not open them, read them or work in them.</p>
+              <div class="card">
+                <ul class="rows-of" id="guard-apps" aria-labelledby="guard-apps-title"></ul>
+                <div class="row stack"><div class="line-form"><input id="guard-app" type="text" maxlength="260" list="guard-app-names" aria-label="App to keep Nova out of" placeholder="Name of an app" autocomplete="off" spellcheck="false"><button type="button" class="outline" id="guard-app-add">Add</button><datalist id="guard-app-names"></datalist></div><p class="problem" id="guard-apps-problem" role="alert" hidden></p></div>
+              </div>
+            </section>
+            <section class="group" aria-labelledby="guard-folders-title">
+              <header class="group-head"><h3 id="guard-folders-title">Folders Nova may not search or open</h3></header>
+              <p class="group-note">This includes every folder inside them.</p>
+              <div class="card">
+                <ul class="rows-of" id="guard-folders" aria-labelledby="guard-folders-title"></ul>
+                <div class="row stack"><div class="actions"><button type="button" class="outline" id="guard-folder-add">Add a folder</button></div><p class="problem" id="guard-folders-problem" role="alert" hidden></p></div>
+              </div>
+            </section>
+          </div>
+          <div class="groups section" data-section="phone" hidden>
+            <section class="group" aria-labelledby="phone-title">
+              <header class="group-head"><h3 id="phone-title" tabindex="-1">Phone access</h3></header>
+              <div class="card">
+                <div class="row field"><div class="row-text"><label for="phone_access">Let my phone control this PC</label><div class="swap"><p class="note" id="phone-note">Give Nova commands from an Android phone on the same network. The first time, Windows asks for administrator permission.</p><p class="note away" id="phone-wait">Waiting for Windows. If it asks for permission, choose Yes.</p></div><p class="problem" id="phone_access-problem" role="alert" hidden></p></div><input class="switch" id="phone_access" type="checkbox" role="switch" aria-describedby="phone-note"></div>
+                <div class="row notice-row" id="phone-trouble" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><p id="phone-trouble-text"></p><button type="button" class="outline" id="phone-retry">Try again</button></div>
+              </div>
+            </section>
+            <div class="groups" id="phone-on" hidden><section class="group" aria-labelledby="phone-add-title">
+              <header class="group-head"><h3 id="phone-add-title">Add a phone</h3></header>
+              <div class="card">
+                <ol class="steps"><li>Copy the file <strong>Nova-1.0.0.apk</strong> to the phone, open it there and install it.</li><li>Connect the phone to the same network as this PC.</li><li>Press Add a phone, then choose <strong id="phone-pc"></strong> in the app.</li></ol>
+                <div class="row"><div class="row-text"><div class="swap"><p class="note" id="phone-add-note">New phones can ask for 5 minutes after you press it. You approve each phone once, here.</p><p class="away" id="phone-countdown">Waiting for a phone. <span class="value" id="phone-left"></span> left.</p></div></div><div class="actions"><button type="button" class="outline" id="phone-cancel" hidden>Cancel</button><button type="button" class="solid" id="phone-add">Add a phone</button></div></div>
+                <div class="row" id="phone-manual"><div class="row-text"><p class="label" id="phone-manual-text">Address of this PC</p><p class="note">Type it in the app if it does not find this PC.</p></div><ul class="address value" id="phone-address" aria-labelledby="phone-manual-text"></ul></div>
+              </div>
+            </section></div>
+            <div class="groups" id="phones-block" hidden><section class="group" aria-labelledby="phones-title">
+              <header class="group-head"><h3 id="phones-title">Approved phones</h3></header>
+              <div class="card">
+                <ul class="rows-of" id="phones" aria-labelledby="phones-title"></ul>
+                <p class="row quiet" id="phones-none">No phone has been approved yet.</p>
+              </div>
+            </section></div>
+          </div>
+          <div class="groups section" data-section="storage" hidden>
+            <section class="group" aria-labelledby="storage-title">
+              <header class="group-head"><h3 id="storage-title">Where Nova keeps its data</h3></header>
+              <p class="group-note">Your database, training data, AI models, settings, paired phones, sign-ins and keys all live in this one folder.</p>
+              <div class="card">
+                <div class="row notice-row" id="storage-missing" hidden></div>
+                <div class="row stack">
+                  <div class="row-text"><p class="label" id="storage-folder"></p><p class="note" id="storage-size"></p></div>
+                  <div class="actions"><button type="button" class="outline" id="storage-change">Choose another folder</button><button type="button" class="outline" id="storage-usual">Move back to drive C</button></div>
+                  <p class="note" id="storage-status" role="status" hidden></p>
+                  <p class="problem" id="storage-problem" role="alert" hidden></p>
+                </div>
+                <div class="row notice-row"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><p>Keys are encrypted for your Windows account. On another PC, or after reinstalling Windows, you enter them again.</p></div>
+              </div>
+            </section>
+          </div>
+          <div class="groups section" data-section="privacy" hidden>
+            <section class="group" aria-labelledby="privacy-title">
+              <header class="group-head"><h3 id="privacy-title">What leaves this PC</h3></header>
+              <div class="card">
+                <dl class="ledger"><div class="row"><dt>Gemini</dt><dd>Your conversation, plus any passages from your files or memories needed for the answer.</dd></div><div class="row"><dt>Your screen</dt><dd>What is visible on it goes to Gemini, only during a screen task and only if you allow it in Screen control.</dd></div><div class="row"><dt>Web search</dt><dd>Only the words being searched for.</dd></div><div class="row"><dt>Online voice</dt><dd>The text of each reply it reads aloud.</dd></div><div class="row"><dt>Weather</dt><dd>The name of the city.</dd></div><div class="row"><dt>Your phone</dt><dd>The conversation and what Nova is doing, over your own network and only to phones you approved.</dd></div></dl>
+              </div>
+            </section>
+            <section class="group" aria-labelledby="stays-title">
+              <header class="group-head"><h3 id="stays-title">What stays</h3></header>
+              <div class="card">
+                <div class="row notice-row"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg><p>Sound from your microphone is never sent. Speech is recognised on this PC.</p></div>
+                <div class="row notice-row"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><p>Your files, memories, settings and keys are stored on this PC, in the folder you choose under Storage. The keys are encrypted.</p></div>
+              </div>
+            </section>
+          </div>
+          </form>
+        </div></div>
+      </section>
+    </main>
+
+    <div class="notices" id="notices"></div>
+  </div>
+</div>
+
+<dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-body">
+  <form method="dialog">
+    <h2 id="ask-title"></h2>
+    <p id="ask-body"></p>
+    <div class="actions">
+      <button value="no" class="outline" autofocus>Cancel</button>
+      <button value="yes" class="solid" id="ask-yes"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pair" aria-labelledby="pair-title" aria-describedby="pair-body">
+  <h2 id="pair-title" tabindex="-1" autofocus>A phone wants to control this PC</h2>
+  <div id="pair-body">
+    <p class="who">It calls itself <strong id="pair-name"></strong>.</p>
+    <p class="code ticks"><span id="pair-code" aria-hidden="true"></span><span class="unseen" id="pair-spoken"></span></p>
+    <p class="question">Is this number on the phone?</p>
+    <p class="note">Choose No if the number is different, or if you are not adding a phone right now.</p>
+  </div>
+  <p class="problem" id="pair-problem" role="alert" hidden></p>
+  <div class="actions">
+    <button type="button" class="outline" id="pair-no">No</button>
+    <button type="button" class="solid" id="pair-yes">Yes, allow</button>
+  </div>
+</dialog>
+
+<div class="unseen" id="live" aria-live="polite"></div>
+<div class="unseen" id="alerts" aria-live="assertive"></div>
+</body>
+</html>

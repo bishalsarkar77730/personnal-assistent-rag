@@ -1,0 +1,239 @@
+@font-face {
+  font-family: "Nova Hindi";
+  src: local("Nirmala UI");
+  font-weight: 100 500;
+  size-adjust: 94%;
+  unicode-range: U+0900-097F, U+200C-200D, U+25CC, U+A8E0-A8FF;
+}
+
+@font-face {
+  font-family: "Nova Hindi";
+  src: local("Nirmala UI Bold");
+  font-weight: 501 900;
+  size-adjust: 94%;
+  unicode-range: U+0900-097F, U+200C-200D, U+25CC, U+A8E0-A8FF;
+}
+
+:root {
+  color-scheme: dark;
+  --canvas: #070a10;
+  --side: #0a0e16;
+  --raised: #0e131d;
+  --fill: #131a26;
+  --hover: #1a2332;
+  --line: #1b2433;
+  --line-strong: #2b384e;
+  --control: #5b6b86;
+  --text: #e8eef8;
+  --text-soft: #93a1b8;
+  --accent: #4d82ff;
+  --accent-hover: #6b98ff;
+  --button: #1f5eff;
+  --button-hover: #2f6bff;
+  --on-button: #ffffff;
+  --tint: #0f1d3d;
+  --live: #7fe3ff;
+  --amber: #ffb86b;
+  --danger: #ff8a80;
+  --success: #4cc38a;
+  --float: 0 8px 28px rgb(0 0 0 / 0.16);
+  --sans: "Nova Hindi", "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+  --display: "Nova Hindi", "Segoe UI Variable Display", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "Nirmala UI", monospace;
+  --target: 2.25rem;
+  --tick: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target: 2.75rem;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  font-size: clamp(100%, 60% + 0.3333vw, 130%);
+}
+
+html,
+body {
+  margin: 0;
+  block-size: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::placeholder {
+  color: var(--text-soft);
+  opacity: 1;
+}
+
+::selection {
+  background: #24479c;
+  color: #ffffff;
+}
+
+.icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.solid,
+.outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-block-size: var(--target);
+  padding: 0.25rem 0.875rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--fill);
+}
+
+.outline:hover:enabled {
+  background: var(--hover);
+}
+
+.solid {
+  border-color: transparent;
+  background: var(--button);
+  color: var(--on-button);
+  font-weight: 600;
+}
+
+.solid:hover:enabled {
+  background: var(--button-hover);
+}
+
+.solid.danger {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  background: color-mix(in srgb, var(--danger) 12%, var(--raised));
+  color: var(--danger);
+}
+
+.solid.danger:hover:enabled {
+  background: color-mix(in srgb, var(--danger) 20%, var(--raised));
+}
+
+.solid:disabled,
+.outline:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-soft);
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--target);
+  block-size: var(--target);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-soft);
+}
+
+.icon-button:hover:enabled {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.ticks {
+  --t: linear-gradient(var(--tick), var(--tick));
+  background-image: var(--t), var(--t), var(--t), var(--t), var(--t), var(--t), var(--t), var(--t);
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-size: 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px;
+}
+
+.unseen {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  a,
+  input,
+  select,
+  .switch::before {
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, opacity 120ms ease-out;
+  }
+}
+
+@media (forced-colors: active) {
+  .solid,
+  .outline,
+  .icon-button {
+    border: 1px solid ButtonText;
+  }
+}

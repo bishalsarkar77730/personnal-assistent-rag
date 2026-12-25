@@ -1,0 +1,20 @@
+PERSONAL INFORMATION
+====================
+Name: Rohan Mehta. Lives in Pune, Maharashtra with his wife Ananya and daughter Tara, who is six years old.
+Birthday: 14 August 1991. Blood group: O positive.
+
+WORK
+====
+Rohan is a backend engineer at Northwind Logistics. His manager is Priya Nair. The team stand-up is at 10:15 every weekday on Google Meet.
+
+HEALTH
+======
+Allergic to penicillin. Takes a vitamin D tablet every Sunday. Family doctor is Dr. Kulkarni, clinic near Deccan Gymkhana.
+
+VEHICLE
+=======
+Drives a blue Tata Nexon, registration MH-12-XY-4321. Insurance expires on 3 March 2027. The last service was done at 24,000 km.
+
+HOME
+====
+The wifi router is a TP-Link kept behind the television. The electricity bill is paid through the MSEDCL app before the 15th of each month. The gas cylinder is booked with Bharat Gas.

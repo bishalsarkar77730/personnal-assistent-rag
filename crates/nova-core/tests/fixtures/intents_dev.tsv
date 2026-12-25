@@ -1,0 +1,74 @@
+# text<TAB>intent<TAB>argument   (lines marked "log" upstream are real utterances from legacy/logs)
+क्या कर रहे हो	chat	
+जार्विस तुम्हें किसने बनाया	chat	
+गूगल क्रोम ओपन	open	chrome
+युटुब म्यूजिक भी ओपन	open	youtube music
+क्रोम ओपन करना	open	chrome
+युटुब म्यूजिक ओपन करो	open	youtube music
+कोई गाना सुना दो	play	
+मूड खराब है कुछ भी सुना दो	play	
+कुछ अच्छा सा म्यूजिक प्ले कर दो	play	
+अभी तो गाने का बात हुआ	chat	
+कोई बढ़िया प्लेलिस्ट प्ले कर दो	play	
+कोई गाना बजा दो	play	
+प्ले अरिजीत सिंह	play	अरिजीत सिंह
+कोई भी प्लेलिस्ट प्ले कर दो	play	
+क्या चल रहा है सिस्टम प्रोसेस पर	chat	
+open chrome	open	chrome
+open notepad please	open	notepad
+chrome kholo	open	chrome
+whatsapp khol do	open	whatsapp
+downloads folder kholo	open	downloads
+नोटपैड खोलो	open	notepad
+calculator chalao	open	calculator
+launch vs code	open	vscode
+how do I open a bank account	chat	
+explain how to start a business in India	chat	
+show me how photosynthesis works	chat	
+close chrome	close	chrome
+notepad band karo	close	notepad
+क्रोम बंद करो	close	chrome
+how do I exit vim	chat	
+what is the closest planet to the sun	chat	
+volume badhao	volume_up	
+awaaz kam karo	volume_down	
+volume up	volume_up	
+आवाज़ बढ़ाओ	volume_up	
+mute karo	mute	
+take a screenshot	screenshot	
+स्क्रीनशॉट लो	screenshot	
+lock the pc	lock	
+how does a lock screen password work	chat	
+remember that my car is a red Honda City	remember	my car is a red Honda City
+yaad rakho ki meri meeting Monday ko hai	remember	meri meeting Monday ko hai
+do you remember what a black hole is	chat	
+kya yaad hai	recall	
+what do you remember	recall	
+5 minute ka timer lagao	chat	
+set a timer for 10 minutes	chat	
+30 second ka timer	chat	
+1 hour ka timer lagao	chat	
+10 मिनट का टाइमर लगाओ	chat	
+play Kesariya	play	Kesariya
+arijit singh ke gaane bajao	play	arijit singh
+kuch bajao	play	
+search for best laptops 2026	search	best laptops 2026
+google karo python tutorial	search	python tutorial
+pause	pause	
+music band karo	pause	
+gaana rok do	pause	
+resume	resume	
+next song	next	
+agla gaana	next	
+what is next js	chat	
+who is the next prime minister candidate	chat	
+previous track	prev	
+kitne baje hain	time	
+what time is it	time	
+time kya hua hai	time	
+aaj kaunsa din hai	date	
+what is the date today	date	
+aaj ka weather kaisa hai	chat	
+aaj ki news batao	chat	
+what is the time complexity of quicksort	chat	
+hello	chat	

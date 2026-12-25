@@ -1,0 +1,11 @@
+/.gradle/
+/.kotlin/
+/captures/
+/local.properties
+/key.properties
+/signing/
+*.jks
+*.keystore
+*.iml
+.cxx/
+GeneratedPluginRegistrant.java

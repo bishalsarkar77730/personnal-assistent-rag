@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Nova",
+  "version": "1.0.0",
+  "identifier": "com.bishalsarkar.nova",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+      "freezePrototype": true,
+      "capabilities": [
+        "main",
+        "browser-bar",
+        "control",
+        "marks",
+        "orb"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "Bishal Sarkar",
+    "copyright": "Copyright (c) 2026 Bishal Sarkar",
+    "category": "Productivity",
+    "shortDescription": "Personal assistant for Windows",
+    "longDescription": "Nova operates your PC by voice or from your phone: apps, files, volume, music and work on the screen, in Hinglish or English.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "allowDowngrades": false,
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "installer/hooks.nsh",
+        "compression": "lzma",
+        "sidebarImage": "installer/installer-sidebar.bmp",
+        "headerImage": "installer/installer-header.bmp"
+      }
+    },
+    "resources": {
+      "THIRD-PARTY.txt": "THIRD-PARTY.txt",
+      "runtime/*.dll": ""
+    }
+  },
+  "mainBinaryName": "Nova"
+}

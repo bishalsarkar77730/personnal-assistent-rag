@@ -1,0 +1,65 @@
+# Held out: written before the matcher existed and not used while developing it.
+गूगल क्रोम खोल दो	open	chrome
+स्पॉटिफाई ओपन करो	open	spotify
+व्हाट्सएप खोलो	open	whatsapp
+jarvis settings kholo	open	settings
+could you open spotify	open	spotify
+please launch the calculator	open	calculator
+task manager open karo	open	task manager
+word open kar do	open	word
+file explorer kholna	open	explorer
+youtube open karo	open	youtube
+documents folder open kar	open	documents
+what does it mean to open source a project	chat	
+when do shops open on Sunday	chat	
+run me through the French revolution	chat	
+start explaining gravity	chat	
+spotify band kar do	close	spotify
+please close notepad	close	notepad
+व्हाट्सएप बंद कर दो	close	whatsapp
+why did my shop close early	chat	
+when did the stock market close	chat	
+awaaz badha do	volume_up	
+sound kam kar do	volume_down	
+आवाज़ कम करो	volume_down	
+decrease the volume	volume_down	
+turn up the volume	volume_up	
+what is the volume of a sphere	chat	
+screenshot le lo	screenshot	
+lock my computer	lock	
+कंप्यूटर लॉक करो	lock	
+note karo ki kal doctor ke paas jaana hai	remember	kal doctor ke paas jaana hai
+याद रखो कि मेरा जन्मदिन मई में है	remember	मेरा जन्मदिन मई में है
+remember to breathe is a song by whom	chat	
+tumhe kya yaad hai	recall	
+2 ghante ka timer laga do	chat	
+remind me in 15 minutes	chat	
+90 seconds timer	chat	
+आधे घंटे का टाइमर लगा दो	chat	
+how long does a 5 minute mile take to train for	chat	
+play some music	play	
+लोफी म्यूजिक बजाओ	play	लोफी म्यूजिक
+play shape of you by ed sheeran	play	shape of you by ed sheeran
+tum hi ho sunao	play	tum hi ho
+how to play chess	chat	
+who will play in the final tomorrow	chat	
+search karo mumbai to goa trains	search	mumbai to goa trains
+look up rust borrow checker	search	rust borrow checker
+binary search kaise kaam karta hai	chat	
+गाना रोको	pause	
+pause the music	pause	
+fir se chalao	resume	
+skip this song	next	
+अगला गाना	next	
+pichla gaana	prev	
+what happened in the previous election	chat	
+the next world cup is where	chat	
+abhi kya time hua	time	
+टाइम क्या हुआ है	time	
+aaj ki date kya hai	date	
+aaj kya tarikh hai	date	
+aaj mausam kaisa rahega	chat	
+i had a great time at the party	chat	
+meri date kaise plan karu	chat	
+khana banane ka tarika batao	chat	
+mujhe ek joke sunao	chat	

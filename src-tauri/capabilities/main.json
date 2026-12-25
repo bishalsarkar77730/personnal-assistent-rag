@@ -1,0 +1,38 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Main window",
+  "windows": [
+    "main"
+  ],
+  "webviews": [
+    "main"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-snapshot",
+    "allow-send",
+    "allow-stop",
+    "allow-answer",
+    "allow-clear-chat",
+    "allow-save-settings",
+    "allow-set-api-key",
+    "allow-clear-api-key",
+    "allow-install-bundle",
+    "allow-remove-bundle",
+    "allow-add-knowledge",
+    "allow-train",
+    "allow-stop-training",
+    "allow-storage",
+    "allow-move-data",
+    "allow-open-file",
+    "allow-reveal-file",
+    "allow-open-link",
+    "allow-pick-folder",
+    "allow-phone-add",
+    "allow-phone-add-cancel",
+    "allow-phone-answer",
+    "allow-phone-remove"
+  ]
+}

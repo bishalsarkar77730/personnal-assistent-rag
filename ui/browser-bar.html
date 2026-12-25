@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Nova browser</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="browser-bar.css">
+<script type="module" src="browser-bar.js"></script>
+</head>
+<body>
+<svg width="0" height="0" hidden aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M16 10H4.5M9.5 5l-5 5 5 5"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 20 20"><path d="M4 10h11.5M10.5 5l5 5-5 5"/></symbol>
+  <symbol id="i-reload" viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.3L16.5 8M16.5 3.5V8H12"/></symbol>
+  <symbol id="i-home" viewBox="0 0 20 20"><path d="M3 9.5l7-6 7 6M5 8v8.5h10V8M8.5 16.5V12h3v4.5"/></symbol>
+  <symbol id="i-previous" viewBox="0 0 20 20"><path d="M15.5 4.5v11L7 10ZM4.5 4.5v11"/></symbol>
+  <symbol id="i-play" viewBox="0 0 20 20"><path d="M3.5 5v10l7.5-5ZM13.5 5.5v9M17 5.5v9"/></symbol>
+  <symbol id="i-next" viewBox="0 0 20 20"><path d="M4.5 4.5v11L13 10ZM15.5 4.5v11"/></symbol>
+</svg>
+<header class="bar" id="bar" data-loading="false">
+  <nav aria-label="Page">
+    <button type="button" class="icon-button" data-nav="back" aria-label="Back" title="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+    <button type="button" class="icon-button" data-nav="forward" aria-label="Forward" title="Forward"><svg class="icon" aria-hidden="true"><use href="#i-forward"/></svg></button>
+    <button type="button" class="icon-button" data-nav="reload" aria-label="Reload" title="Reload"><svg class="icon" aria-hidden="true"><use href="#i-reload"/></svg></button>
+    <button type="button" class="icon-button home" data-nav="home" aria-label="Home" title="Home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg></button>
+  </nav>
+  <form id="go" autocomplete="off">
+    <input id="address" type="text" inputmode="url" spellcheck="false" aria-label="Address or search" placeholder="Address or search">
+  </form>
+  <div class="media" role="group" aria-label="Music">
+    <button type="button" class="icon-button" data-media="previous" aria-label="Previous track" title="Previous track"><svg class="icon" aria-hidden="true"><use href="#i-previous"/></svg></button>
+    <button type="button" class="icon-button" data-media="play_pause" aria-label="Play or pause" title="Play or pause"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></button>
+    <button type="button" class="icon-button" data-media="next" aria-label="Next track" title="Next track"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+  </div>
+</header>
+<p class="unseen" id="status" role="status"></p>
+</body>
+</html>

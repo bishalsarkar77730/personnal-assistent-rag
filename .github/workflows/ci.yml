@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+      VULKAN_SDK: C:\VulkanSDK
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Vulkan SDK
+        shell: pwsh
+        run: |
+          $file = "$env:RUNNER_TEMP\vulkan.exe"
+          Invoke-WebRequest https://sdk.lunarg.com/sdk/download/1.4.335.0/windows/vulkansdk-windows-X64-1.4.335.0.exe -OutFile $file
+          if ((Get-FileHash $file).Hash -ne '15096bafc1488177b094fe5f5c8070e8cb5331d665f6905ebbaa44a75cfa316c') { throw 'The Vulkan SDK is damaged' }
+          & $file --root C:\VulkanSDK --accept-licenses --default-answer --confirm-command install | Out-Default
+          if (-not (Test-Path C:\VulkanSDK\Bin\glslc.exe)) { throw 'The Vulkan SDK was not installed' }
+          if (-not (Test-Path C:\Windows\System32\vulkan-1.dll)) { throw 'The Vulkan runtime was not installed' }
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  installer:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+      VULKAN_SDK: C:\VulkanSDK
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - name: Vulkan SDK
+        shell: pwsh
+        run: |
+          $file = "$env:RUNNER_TEMP\vulkan.exe"
+          Invoke-WebRequest https://sdk.lunarg.com/sdk/download/1.4.335.0/windows/vulkansdk-windows-X64-1.4.335.0.exe -OutFile $file
+          if ((Get-FileHash $file).Hash -ne '15096bafc1488177b094fe5f5c8070e8cb5331d665f6905ebbaa44a75cfa316c') { throw 'The Vulkan SDK is damaged' }
+          & $file --root C:\VulkanSDK --accept-licenses --default-answer --confirm-command install | Out-Default
+          if (-not (Test-Path C:\VulkanSDK\Bin\glslc.exe)) { throw 'The Vulkan SDK was not installed' }
+          if (-not (Test-Path C:\Windows\System32\vulkan-1.dll)) { throw 'The Vulkan runtime was not installed' }
+      - run: ./scripts/build.ps1 -SkipTests
+        shell: pwsh
+      - run: gh release create "$env:GITHUB_REF_NAME" --generate-notes (Get-ChildItem dist/*).FullName
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
