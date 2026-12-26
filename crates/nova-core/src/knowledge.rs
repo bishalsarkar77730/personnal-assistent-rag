@@ -214,6 +214,10 @@ impl Knowledge {
     pub fn remember(&mut self, fact: &str) -> Result<usize> {
         let fact = fact.split_whitespace().collect::<Vec<_>>().join(" ");
         ensure!(!fact.is_empty(), "nothing to remember");
+        let known = self.memories();
+        if known.iter().any(|m| m.to_lowercase() == fact.to_lowercase()) {
+            return Ok(known.len());
+        }
         let stamp = chrono::Local::now().format("%d %B %Y, %I:%M %p");
         let path = self.dir.join(MEMORY_FILE);
         let mut f = fs::OpenOptions::new().create(true).append(true).open(&path).context("cannot open memory file")?;
@@ -221,6 +225,31 @@ impl Knowledge {
         f.sync_all()?;
         self.reindex()?;
         Ok(self.memories().len())
+    }
+
+    pub fn forget(&mut self, about: &str) -> Result<Vec<String>> {
+        let about = about.to_lowercase();
+        let words: Vec<&str> = about.split(|c: char| !c.is_alphanumeric()).filter(|w| w.chars().count() >= 3).collect();
+        ensure!(!words.is_empty(), "say what to forget");
+        let fact = |line: &str| line.trim().strip_prefix("[Memory")?.split_once(']').map(|(_, f)| f.trim().to_lowercase());
+        let path = self.dir.join(MEMORY_FILE);
+        let text = fs::read_to_string(&path).unwrap_or_default();
+        let mut kept = String::new();
+        let mut gone = Vec::new();
+        for block in text.split("\n\n").map(str::trim).filter(|b| !b.is_empty()) {
+            match fact(block) {
+                Some(f) if words.iter().all(|w| f.contains(w)) => gone.extend(block.split_once(']').map(|(_, f)| f.trim().to_string())),
+                _ => {
+                    kept.push_str(block);
+                    kept.push_str("\n\n");
+                }
+            }
+        }
+        if !gone.is_empty() {
+            fs::write(&path, kept).context("cannot rewrite memory file")?;
+            self.reindex()?;
+        }
+        Ok(gone)
     }
 
     pub fn memories(&self) -> Vec<String> {
@@ -452,6 +481,20 @@ mod tests {
         fs::remove_file(k.join("a.txt")).unwrap();
         kn.reindex().unwrap();
         assert!(kn.search("zebra", 3).is_empty());
+    }
+
+    #[test]
+    fn a_lesson_is_saved_once_and_can_be_forgotten() {
+        let (_d, k, db) = setup();
+        let mut kn = Knowledge::open(&k, &db).unwrap();
+        assert_eq!(kn.remember("Use the YouTube Music app, not the browser").unwrap(), 1);
+        assert_eq!(kn.remember("use the youtube  music app, not the browser").unwrap(), 1);
+        assert_eq!(kn.remember("my car is a red Honda City").unwrap(), 2);
+        assert!(kn.forget("is").is_err());
+        assert!(kn.forget("bicycle").unwrap().is_empty());
+        assert_eq!(kn.forget("music browser").unwrap(), ["Use the YouTube Music app, not the browser"]);
+        assert_eq!(kn.memories(), ["my car is a red Honda City"]);
+        assert!(kn.search("youtube music app", 3).iter().all(|f| !f.text.contains("YouTube")));
     }
 
     #[test]

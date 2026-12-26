@@ -10,6 +10,7 @@ pub mod files;
 pub mod gaming;
 pub mod gpu;
 pub mod guard;
+pub mod habits;
 pub mod knowledge;
 pub mod lang;
 pub mod link;

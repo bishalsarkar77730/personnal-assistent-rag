@@ -13,6 +13,7 @@ use super::tools::Tools;
 use super::{Asked, Inner, Talk};
 use crate::embed::Embedder;
 use crate::events::{Event, Source, Speaker, State};
+use crate::habits;
 use crate::knowledge::{Found, Knowledge};
 use crate::lang::{self, pick};
 use crate::llm::{Backend, Delta, LlmError, Message, Role};
@@ -57,6 +58,10 @@ impl Inner {
         lang::set(reply_in);
         this.get_ready();
 
+        *this.earlier_habit.lock() = this.last_habit.lock().take();
+        if habits::denies(&text) {
+            this.drop_habit();
+        }
         let intent = parse(&text, &this.apps.read());
         if intent == Intent::StopTalking {
             this.set_state(State::Idle);
@@ -74,7 +79,10 @@ impl Inner {
                     let request = format!("The user asked: \"{text}\". Give a short, clear summary of this file, then the key points.");
                     this.converse(mine, &text, Some(prompt::file(&hit.name, &body, &request))).await
                 }
-                Ok(Outcome::Chat) => this.converse(mine, &text, None).await,
+                Ok(Outcome::Chat) => match this.from_habit(mine, &text).await {
+                    Some(said) => said,
+                    None => this.converse(mine, &text, None).await,
+                },
                 Err(e) => {
                     let text = tell!("सर, यह नहीं हो पाया: {e:#}", "Sir, yeh nahi ho paya: {e:#}", "Sir, that did not work: {e:#}");
                     this.push(Speaker::Assistant, text.clone(), Some(Source::Device), Vec::new(), false);
@@ -102,6 +110,34 @@ impl Inner {
                 }
             }
         }
+    }
+
+    pub(super) fn drop_habit(&self) {
+        if let Some(said) = self.earlier_habit.lock().take()
+            && self.habits.lock().unlearn(&said)
+        {
+            tracing::info!("a habit was dropped after a correction");
+        }
+    }
+
+    async fn from_habit(self: &Arc<Self>, turn: u64, text: &str) -> Option<Said> {
+        let habit = self.habits.lock().recall(text)?;
+        let tools = Tools::new(self.clone(), turn, false);
+        if let Err(error) = tools.run(&habit.tool, habit.args.clone()).await {
+            tracing::info!(tool = %habit.tool, "a habit no longer works, asking the AI: {error:#}");
+            self.habits.lock().unlearn(text);
+            return None;
+        }
+        tracing::info!(tool = %habit.tool, "done from a habit, without the AI");
+        *self.last_habit.lock() = Some(text.to_string());
+        let word = |key: &str| habit.args[key].as_str().unwrap_or_default().to_string();
+        let reply = match habit.tool.as_str() {
+            "open_app" => tell!("जी सर, {} खुल रहा है।", "Ji Sir, {} khul raha hai.", "Sure Sir, opening {}.", word("name")),
+            "play_music" => tell!("जी सर, \"{}\" लग रहा है।", "Ji Sir, \"{}\" lag raha hai.", "Sure Sir, playing \"{}\".", word("query")),
+            _ => pick("जी सर, हो गया।", "Ji Sir, ho gaya.", "Done, Sir.").to_string(),
+        };
+        self.push(Speaker::Assistant, reply.clone(), Some(Source::Device), Vec::new(), false);
+        Some(Said::Say(reply))
     }
 
     fn close_streams(&self) {
@@ -176,7 +212,8 @@ impl Inner {
     async fn converse(self: &Arc<Self>, turn: u64, text: &str, document: Option<String>) -> Said {
         let reading = document.is_some();
         let (notes, web) = if reading { Default::default() } else { self.context(text).await };
-        let system = prompt::system(Local::now(), &notes, &web);
+        let taught = self.knowledge.lock().memories();
+        let system = prompt::system(Local::now(), &taught, &notes, &web);
         let history = self.history(document);
         let ep = self.endpoints();
         let id = self.push(Speaker::Assistant, String::new(), None, Vec::new(), true).id;
@@ -243,6 +280,11 @@ impl Inner {
         tracing::info!(ms = started.elapsed().as_millis() as u64, ok = result.is_ok(), "reply finished");
         let answered = result.is_ok();
         let used_web = !web.is_empty() || tools.used_web();
+        if let ([(tool, args, true)], true) = (tools.calls().as_slice(), answered && !used_web && !reading)
+            && self.habits.lock().learn(text, tool, args)
+        {
+            *self.last_habit.lock() = Some(text.to_string());
+        }
         let (text, source) = match result {
             Ok((text, backend)) => {
                 let source = match backend {

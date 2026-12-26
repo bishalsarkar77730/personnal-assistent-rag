@@ -13,7 +13,7 @@ use crate::files::{self, FileHit};
 use crate::guard;
 use crate::guard::Rule;
 use crate::lang::{self, Lang, pick};
-use crate::nlu::apps::{App, BROWSER, Launch};
+use crate::nlu::apps::{App, BROWSER, Launch, MUSIC};
 use crate::nlu::text::fold;
 use crate::nlu::{FileQuery, Intent, PowerAction};
 use crate::persona::me;
@@ -189,7 +189,7 @@ impl Inner {
                 let rule = self.settings.read().guardrails.close;
                 match rule {
                     Rule::Block => blocked().into(),
-                    Rule::Ask if app.process.is_some() => {
+                    Rule::Ask if app.process.is_some() || matches!(app.launch, Launch::AppId(_)) => {
                         let text = close_text(&app);
                         *self.pending.lock() = Some(Pending { ask: Ask::Close(app), asked: Instant::now() });
                         self.emit(Event::Confirm { confirm: Some(ConfirmView { text: text.clone() }) });
@@ -336,6 +336,24 @@ impl Inner {
                 )
                 .into()
             }
+            Intent::Forget(about) => {
+                let words = about.clone();
+                let gone = self.blocking(move |i| i.knowledge.lock().forget(&words)).await?;
+                self.emit_knowledge();
+                self.drop_habit();
+                match gone.as_slice() {
+                    [] => tell!(
+                        "सर, \"{about}\" के बारे में मुझे कुछ याद नहीं था।",
+                        "Sir, \"{about}\" ke baare mein mujhe kuch yaad nahi tha.",
+                        "Sir, I had nothing saved about \"{about}\"."
+                    )
+                    .into(),
+                    gone => {
+                        let list = gone.join("; ");
+                        tell!("सर, यह भूल गया: {list}", "Sir, yeh bhool gaya: {list}", "Sir, I have forgotten this: {list}").into()
+                    }
+                }
+            }
             Intent::Recall => {
                 let all = self.knowledge.lock().memories();
                 if all.is_empty() {
@@ -353,14 +371,20 @@ impl Inner {
             Intent::Weather(place) => self.weather_text(place).await?.into(),
 
             Intent::Play(query) => {
-                let url = match &query {
-                    None => "https://music.youtube.com".to_string(),
+                match &query {
+                    None => {
+                        let app = self.apps.read().named(MUSIC).cloned();
+                        match app {
+                            Some(app) => drop(self.open_app(app).await?),
+                            None => self.visit("https://music.youtube.com".to_string()).await?,
+                        }
+                    }
                     Some(q) => {
                         self.set_state(State::Searching);
-                        self.web.song_url(q).await.unwrap_or_else(|| youtube_search_url(q))
+                        let url = self.web.song_url(q).await.unwrap_or_else(|| youtube_search_url(q));
+                        self.play(url).await?;
                     }
-                };
-                self.visit(url).await?;
+                }
                 match query {
                     Some(q) => tell!(
                         "सर, YouTube Music पर \"{q}\" लगा {} हूँ।",
@@ -451,6 +475,18 @@ impl Inner {
             _ => self.blocking(move |_| system::launch(&app)).await?,
         }
         Ok(name)
+    }
+
+    pub(super) async fn play(self: &Arc<Self>, url: String) -> Result<bool> {
+        let app = self.apps.read().named(MUSIC).cloned();
+        if let Some(app) = app {
+            let address = url.clone();
+            if self.blocking(move |_| system::open_in_app(&app, &address)).await? {
+                return Ok(true);
+            }
+        }
+        self.visit(url).await?;
+        Ok(false)
     }
 
     pub(super) async fn visit(self: &Arc<Self>, url: String) -> Result<()> {

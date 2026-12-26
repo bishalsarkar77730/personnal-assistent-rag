@@ -28,6 +28,7 @@ use crate::events::{
 use crate::files::{self, FileHit};
 use crate::gpu;
 use crate::guard;
+use crate::habits::Habits;
 use crate::knowledge::Knowledge;
 use crate::lang;
 use crate::link::Link;
@@ -128,6 +129,9 @@ struct Inner {
     http: reqwest::Client,
     web: Web,
     knowledge: Mutex<Knowledge>,
+    habits: Mutex<Habits>,
+    last_habit: Mutex<Option<String>>,
+    earlier_habit: Mutex<Option<String>>,
     embedder: Arc<LazyEmbedder>,
     router: RwLock<Option<Router>>,
     apps: RwLock<AppIndex>,
@@ -177,6 +181,9 @@ impl Assistant {
             viewers: Mutex::default(),
             talking_with: AtomicBool::new(false),
             knowledge,
+            habits: Mutex::new(Habits::open(&paths.habits())),
+            last_habit: Mutex::default(),
+            earlier_habit: Mutex::default(),
             embedder: Arc::new(LazyEmbedder::new(bundles::SEARCH.dir(&paths.models()), bundles::EMBEDDER_ID)),
             router: RwLock::new(Router::load(&paths.router(), bundles::EMBEDDER_ID)),
             voice,

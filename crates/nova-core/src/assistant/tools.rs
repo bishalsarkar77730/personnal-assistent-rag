@@ -28,6 +28,7 @@ pub(super) struct Tools {
     web: AtomicBool,
     searches: AtomicUsize,
     acted: AtomicBool,
+    calls: Mutex<Vec<(String, Value, bool)>>,
     screen: Mutex<Option<Job>>,
     screen_wanted: Notify,
     looking: Notify,
@@ -64,6 +65,7 @@ impl Tools {
             web: AtomicBool::new(web),
             searches: AtomicUsize::new(0),
             acted: AtomicBool::new(false),
+            calls: Mutex::default(),
             screen: Mutex::default(),
             screen_wanted: Notify::new(),
             looking: Notify::new(),
@@ -89,6 +91,10 @@ impl Tools {
         }
     }
 
+    pub(super) fn calls(&self) -> Vec<(String, Value, bool)> {
+        self.calls.lock().clone()
+    }
+
     pub(super) fn acted(&self) -> bool {
         self.acted.load(Ordering::SeqCst)
     }
@@ -97,7 +103,7 @@ impl Tools {
         self.files.lock().clone()
     }
 
-    async fn run(&self, name: &str, args: Value) -> Result<Value> {
+    pub(super) async fn run(&self, name: &str, args: Value) -> Result<Value> {
         let i = &self.inner;
         ensure!(*i.turn_id.borrow() == self.turn, "cancelled by the user");
         match name {
@@ -143,8 +149,8 @@ impl Tools {
             "play_music" => {
                 let q = text(&args, "query")?;
                 let url = i.web.song_url(q).await.unwrap_or_else(|| youtube_search_url(q));
-                i.visit(url).await?;
-                Ok(json!({"playing_in_browser": q}))
+                let app = i.play(url).await?;
+                Ok(json!({"playing": q, "opened_in": if app { "the installed YouTube Music app" } else { "the browser" }}))
             }
             "media_control" => {
                 let key = match args["action"].as_str() {
@@ -201,7 +207,15 @@ impl Tools {
                 let fact = text(&args, "fact")?.to_string();
                 let n = i.blocking(move |i| i.knowledge.lock().remember(&fact)).await?;
                 i.emit_knowledge();
+                i.drop_habit();
                 Ok(json!({"saved": true, "total": n}))
+            }
+            "forget" => {
+                let about = text(&args, "about")?.to_string();
+                let gone = i.blocking(move |i| i.knowledge.lock().forget(&about)).await?;
+                i.emit_knowledge();
+                i.drop_habit();
+                Ok(json!({"forgotten": gone}))
             }
             _ => bail!("no such tool"),
         }
@@ -237,13 +251,18 @@ impl ToolHost for Tools {
                 "See the user's screen and work in any app with mouse and keyboard: click, type, fill, edit, copy between apps, change app settings. \
                  Also for questions about what is on the screen. Use it when no other tool does the job. Call it alone and at once, without asking first.",
                 json!({
-                    "task": s("The whole task in clear words, with every detail the user gave"),
+                    "task": s("The whole task in clear words, with every detail the user gave and anything they taught you that applies"),
                     "guide": {"type": "boolean", "description": "true when the user wants to be shown how or where, and will do it themselves"}
                 }),
                 &["task"],
             ),
             spec("open_file", "Open a file from the latest find_files result.", json!({"number": {"type": "integer"}}), &["number"]),
-            spec("play_music", "Play a song, artist or mood on YouTube Music.", json!({"query": s("What to play")}), &["query"]),
+            spec(
+                "play_music",
+                "Play a song, artist or mood on YouTube Music. It opens in the installed YouTube Music app when the PC has one.",
+                json!({"query": s("What to play")}),
+                &["query"],
+            ),
             spec(
                 "media_control",
                 "Control whatever is playing.",
@@ -262,9 +281,16 @@ impl ToolHost for Tools {
             spec("search_notes", "Search the user's own notes and remembered facts.", json!({"query": s("What to look for")}), &["query"]),
             spec(
                 "remember",
-                "Save a fact, only when the user asks you to remember it.",
-                json!({"fact": s("The fact, in the user's words")}),
+                "Save something the user taught you so you know it in every later conversation: a correction, how they want something done, \
+                 a preference, or a fact about them. Use it when they ask you to remember, and on your own when they teach or correct you.",
+                json!({"fact": s("One clear sentence that will make sense later on its own")}),
                 &["fact"],
+            ),
+            spec(
+                "forget",
+                "Delete saved memories that the user says are wrong or asks you to forget.",
+                json!({"about": s("A few words that appear in the memory to delete")}),
+                &["about"],
             ),
         ]
     }
@@ -272,7 +298,9 @@ impl ToolHost for Tools {
     fn call<'a>(&'a self, name: &'a str, args: Value) -> Pin<Box<dyn Future<Output = Value> + Send + 'a>> {
         Box::pin(async move {
             tracing::info!(tool = name, "tool call");
-            match self.run(name, args).await {
+            let outcome = self.run(name, args.clone()).await;
+            self.calls.lock().push((name.to_string(), args, outcome.is_ok()));
+            match outcome {
                 Ok(value) => {
                     if !READ_ONLY.contains(&name) {
                         self.acted.store(true, Ordering::SeqCst);

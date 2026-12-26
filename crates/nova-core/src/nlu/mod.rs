@@ -51,6 +51,7 @@ pub enum Intent {
     SystemStatus,
     Remember(String),
     Recall,
+    Forget(String),
     FindFile(FileQuery),
     OpenFile(FileQuery),
     ReadFile(FileQuery),
@@ -175,6 +176,8 @@ pub fn parse(text: &str, apps: &AppIndex) -> Intent {
     let negated = is_negated(text, ts);
 
     let found = memory(text, ts)
+        .or_else(|| forget(text, ts))
+        .or_else(|| lesson(text, ts))
         .or_else(|| files_query::open_result(text, ts))
         .or_else(|| files_query::files(text, &all, ts, apps))
         .or_else(|| search(text, ts))
@@ -216,6 +219,48 @@ fn trim_aux(mut ts: &[Token]) -> &[Token] {
         ts = rest;
     }
     ts
+}
+
+fn forget(text: &str, ts: &[Token]) -> Option<Intent> {
+    let mut rest = if is!(ts.first(), "forget") {
+        &ts[1..]
+    } else if let [body @ .., a, b] = ts
+        && is!(Some(a), "bhool bhul")
+        && is!(Some(b), "jao ja jaiye jaao")
+    {
+        body
+    } else {
+        return None;
+    };
+    while is!(rest.first(), "that about the one what i you said told everything all wali wala baat jo maine") {
+        rest = &rest[1..];
+    }
+    while is!(rest.last(), "ko wali wala baat vali") {
+        rest = &rest[..rest.len() - 1];
+    }
+    let words = cut(text, rest);
+    let clear = rest.iter().any(|t| t.key.chars().count() >= 3) && !is!(rest.first(), "it this") && !text.trim_end().ends_with('?');
+    clear.then(|| Intent::Forget(words.to_string()))
+}
+
+fn lesson(text: &str, ts: &[Token]) -> Option<Intent> {
+    let asks = ts.last().is_some_and(|t| has(&QUESTION, t)) || text.trim_end().ends_with('?');
+    if ts.len() < 4 || asks {
+        return None;
+    }
+    let plays = trim_aux(ts).last().is_some_and(|t| has(&PLAY, t));
+    let english = is!(ts.first(), "always never") && !is!(ts.get(1), "mind") && !plays
+        || is!(ts.first(), "from") && is!(ts.get(1), "now") && is!(ts.get(2), "on onwards")
+        || is!(ts.first(), "next every") && is!(ts.get(1), "time")
+        || is!(ts.first(), "dont") && is!(ts.get(1), "use")
+        || is!(ts.first(), "do") && is!(ts.get(1), "not") && is!(ts.get(2), "use");
+    let hindi = is!(ts.first(), "hamesha")
+        || is!(ts.first(), "aage ab") && is!(ts.get(1), "se")
+        || is!(ts.first(), "agli har") && is!(ts.get(1), "baar bar");
+    let forbids = ts
+        .windows(2)
+        .any(|w| is!(Some(&w[0]), "use istemal istemaal") && is!(Some(&w[1]), "mat") || is!(Some(&w[0]), "mat") && is!(Some(&w[1]), "use"));
+    (english || hindi || forbids).then(|| Intent::Remember(cut(text, ts).to_string()))
 }
 
 fn memory(text: &str, ts: &[Token]) -> Option<Intent> {

@@ -40,6 +40,9 @@ impl Paths {
     pub fn settings(&self) -> PathBuf {
         self.root.join("settings.json")
     }
+    pub fn habits(&self) -> PathBuf {
+        self.root.join("habits.json")
+    }
     pub fn router(&self) -> PathBuf {
         self.root.join("router.json")
     }

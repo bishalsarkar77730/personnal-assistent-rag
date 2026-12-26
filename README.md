@@ -22,6 +22,24 @@ Nova keeps no to-dos, timers or reminders of its own. Ask for one and, with an A
 
 Shutdown, restart and sleep always ask for a yes first. Programs and scripts found by a search are shown but never started.
 
+## What Nova learns from you
+
+Nova gets better the more you use it, and keeps what it learned on your PC.
+
+- **What you teach it.** Say "always use the YouTube Music app, not the browser", "aage se reports Excel mein kholna" or
+  "next time …", and it saves that and follows it in every later conversation. With an AI key it also saves corrections and
+  preferences you mention in passing, without being asked. "Tumhe kya kya yaad hai?" lists them; "forget the one about …"
+  removes one.
+- **Installed apps first.** If a site such as YouTube Music is installed as an app, Nova opens and plays in the app, not in
+  the browser.
+- **Shortcuts.** When the AI had to work out what a phrase of yours means, such as which app, song or volume, and it meant the
+  same thing twice, Nova remembers it and from then on does it at once, without calling the AI. Say "no" or "galat" right
+  after and that shortcut is dropped.
+
+Commands Nova understands by itself, such as apps, volume, files, music and the time, never use the AI. It is called only for
+open questions, for requests Nova has not met before and for work on the screen. Nova does not change its own program; it
+learns your preferences, facts and phrases.
+
 ## Working on your screen
 
 Ask for something in any app and Nova does it step by step: it looks at the window, clicks, types, scrolls and moves between apps.
@@ -159,7 +177,7 @@ Log files hold no message text.
 
 ## Where your data is kept
 
-The database, training data, AI models, settings, paired phones, sign-ins and keys are in one folder. At first that is
+The database, training data, what Nova learned, AI models, settings, paired phones, sign-ins and keys are in one folder. At first that is
 `%LOCALAPPDATA%\com.bishalsarkar.nova`. **Settings → Storage** moves all of it to a folder on any drive of the PC: Nova
 restarts, copies everything, checks the copy and only then removes the old one. If a copy fails, the old folder stays in use.
 Only `location.json`, which says where the folder is, stays on drive C.

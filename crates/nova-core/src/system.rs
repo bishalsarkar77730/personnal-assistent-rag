@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::ffi::c_void;
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
@@ -58,9 +60,9 @@ use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::Shell::{
     BHID_EnumItems, FOLDERID_AppsFolder, FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures,
-    FOLDERID_Profile, FOLDERID_Videos, IEnumShellItems, IShellDispatch, IShellItem, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI, SEE_MASK_IDLIST,
-    SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, SHGetKnownFolderItem, SHGetKnownFolderPath, SHParseDisplayName, SIGDN, SIGDN_NORMALDISPLAY,
-    SIGDN_PARENTRELATIVEPARSING, Shell, ShellExecuteExW,
+    FOLDERID_Profile, FOLDERID_Videos, IEnumShellItems, IShellDispatch, IShellItem, IShellItem2, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI,
+    SEE_MASK_IDLIST, SEE_MASK_NOASYNC, SHCreateItemFromParsingName, SHELLEXECUTEINFOW, SHGetKnownFolderItem, SHGetKnownFolderPath,
+    SHParseDisplayName, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING, Shell, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, EnumChildWindows, EnumWindows, GW_OWNER, GetSystemMetrics, GetWindow, GetWindowRect,
@@ -82,6 +84,10 @@ const RPC_C_AUTHN_WINNT: u32 = 10;
 const RPC_C_AUTHZ_NONE: u32 = 0;
 pub(crate) const FRAME_HOST: &str = "ApplicationFrameHost.exe";
 const APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
+const LINK_TARGET: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0xb9b4b3fc_2b51_4a42_b5d8_324146afcf25), pid: 2 };
+const LINK_ARGUMENTS: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x436f2667_14e2_4feb_b30a_146c53b5b674), pid: 100 };
+const WEB_APP_HOSTS: [&str; 6] = ["chrome_proxy.exe", "msedge_proxy.exe", "brave_proxy.exe", "chrome.exe", "msedge.exe", "brave.exe"];
+const OPEN_AT: &str = "--app-launch-url-for-shortcuts-menu-item=";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Closed {
@@ -280,6 +286,45 @@ pub fn launch(app: &App) -> Result<()> {
     }
 }
 
+fn is_web_app(target: &Path, arguments: &str) -> bool {
+    let host = target.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    WEB_APP_HOSTS.contains(&host.as_str())
+        && arguments.split_whitespace().any(|a| a.len() > "--app-id=".len() && a.starts_with("--app-id="))
+}
+
+fn web_app(id: &str) -> Option<(PathBuf, String)> {
+    let item: IShellItem2 = unsafe { SHCreateItemFromParsingName(&HSTRING::from(format!("shell:AppsFolder\\{id}")), None) }.ok()?;
+    let read = |key: &PROPERTYKEY| unsafe { item.GetString(key) }.ok().and_then(take_string);
+    let target = PathBuf::from(read(&LINK_TARGET)?);
+    let arguments = read(&LINK_ARGUMENTS)?;
+    (is_web_app(&target, &arguments) && target.is_file()).then_some((target, arguments))
+}
+
+fn windows_with_id(id: &str) -> Vec<HWND> {
+    top_level_windows()
+        .into_iter()
+        .filter(|w| unsafe { IsWindowVisible(*w) }.as_bool() && has_area(*w) && cloaked(*w) == 0)
+        .filter(|w| window_app_id(*w).is_some_and(|own| own.eq_ignore_ascii_case(id)))
+        .collect()
+}
+
+pub fn open_in_app(app: &App, address: &str) -> Result<bool> {
+    let Launch::AppId(id) = &app.launch else { return Ok(false) };
+    ensure!(!guard::current().app(app), "{} is on your list of apps I may not touch", app.id);
+    let url = checked_url(address)?;
+    let _com = ComScope::enter()?;
+    let Some((target, arguments)) = web_app(id) else { return Ok(false) };
+    let before = windows_with_id(id);
+    if let Err(error) = Command::new(&target).raw_arg(arguments.trim()).arg(format!("{OPEN_AT}{url}")).spawn() {
+        tracing::warn!(%error, "the installed app could not be started with a page");
+        return Ok(false);
+    }
+    for window in before {
+        let _ = unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+    }
+    Ok(true)
+}
+
 pub(crate) fn checked_url(address: &str) -> Result<url::Url> {
     let parsed = url::Url::parse(address.trim()).context("that is not a valid web address")?;
     if !matches!(parsed.scheme(), "http" | "https") {
@@ -404,12 +449,17 @@ fn windows_of(image: &str) -> Vec<HWND> {
 
 pub fn close(app: &App) -> Result<Closed> {
     ensure!(!guard::current().app(app), "{} is on your list of apps I may not touch", app.id);
-    let image = app.process.with_context(|| format!("I cannot close {}", app.id))?;
-    if image.eq_ignore_ascii_case("explorer.exe") {
-        bail!("File Explorer also runs the taskbar, so I will not close it");
-    }
     let _com = ComScope::enter()?;
-    let windows = windows_of(image);
+    let windows = match (app.process, &app.launch) {
+        (Some(image), _) => {
+            if image.eq_ignore_ascii_case("explorer.exe") {
+                bail!("File Explorer also runs the taskbar, so I will not close it");
+            }
+            windows_of(image)
+        }
+        (None, Launch::AppId(id)) if web_app(id).is_some() => windows_with_id(id),
+        _ => bail!("I cannot close {}", app.id),
+    };
     if windows.is_empty() {
         return Ok(Closed::NotRunning);
     }
@@ -933,6 +983,42 @@ mod tests {
 
     fn app(launch: Launch, process: Option<&'static str>) -> App {
         App { id: "sample".into(), launch, process }
+    }
+
+    #[test]
+    fn only_browser_web_apps_are_started_with_a_page() {
+        let chrome = Path::new("C:\\Program Files\\Google\\Chrome\\Application\\chrome_proxy.exe");
+        assert!(is_web_app(chrome, " --profile-directory=Default --app-id=cinhimbnkkaeohfgghhklpknlkffjgod"));
+        assert!(!is_web_app(chrome, "--profile-directory=Default"));
+        assert!(!is_web_app(chrome, "--app-id="));
+        assert!(!is_web_app(Path::new("C:\\Tools\\other.exe"), "--app-id=abc"));
+        assert!(!open_in_app(&app(Launch::Url("https://music.youtube.com"), None), "https://music.youtube.com/watch?v=x").unwrap());
+        assert!(
+            !open_in_app(&app(Launch::AppId("Jarvis.NoSuchApp_7f3a!App".into()), None), "https://music.youtube.com/watch?v=x").unwrap()
+        );
+        assert!(open_in_app(&app(Launch::AppId("Jarvis.NoSuchApp_7f3a!App".into()), None), "file:///c:/x").is_err());
+    }
+
+    #[test]
+    #[ignore = "opens the installed YouTube Music app on this PC"]
+    fn a_new_song_replaces_the_one_in_the_installed_app() {
+        let index = crate::nlu::apps::AppIndex::new(installed_apps());
+        let music = index.named(crate::nlu::apps::MUSIC).cloned().unwrap();
+        let Launch::AppId(id) = music.launch.clone() else { panic!("YouTube Music is not installed as an app") };
+        let _com = ComScope::enter().unwrap();
+        assert!(windows_with_id(&id).is_empty(), "the app is already open; close it first");
+        let settle = || std::thread::sleep(Duration::from_secs(6));
+        assert!(open_in_app(&music, "https://music.youtube.com/search?q=first").unwrap());
+        settle();
+        let first = windows_with_id(&id);
+        assert_eq!(first.len(), 1);
+        assert!(open_in_app(&music, "https://music.youtube.com/search?q=second").unwrap());
+        settle();
+        let second = windows_with_id(&id);
+        assert_eq!(second.len(), 1);
+        assert_ne!(first, second);
+        assert_eq!(close(&music).unwrap(), Closed::Closed);
+        assert!(windows_with_id(&id).is_empty());
     }
 
     #[test]

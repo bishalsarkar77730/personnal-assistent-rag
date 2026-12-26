@@ -73,7 +73,7 @@ export function createKnowledge(app) {
     const searchable = app.data.bundles.some((item) => item.name === "search" && item.installed);
     const progress = searchable && embedded < chunks ? ` ${count(embedded)} are ready for search by meaning so far.` : "";
     setText(byId("files-count"), total ? `${plural(total, "file", "files")}, split into ${plural(chunks, "passage", "passages")}.${progress}` : "No files added yet.");
-    setText(byId("memories-count"), memories ? `${plural(memories, "memory", "memories")} saved. Ask “kya yaad hai?” to hear them.` : "Nothing yet. Say “yaad rakhna” and then the thing to remember.");
+    setText(byId("memories-count"), memories ? `${plural(memories, "memory", "memories")} saved. Ask “kya yaad hai?” to hear them, or say “forget …” to remove one.` : "Nothing yet. Teach it as you go, like “always use the app for music”, and it keeps that.");
   }
 
   return {

@@ -34,6 +34,7 @@ fn label(i: &Intent) -> (&'static str, String) {
         Intent::Lock => ("lock", none),
         Intent::Remember(f) => ("remember", f.clone()),
         Intent::Recall => ("recall", none),
+        Intent::Forget(f) => ("forget", f.clone()),
         Intent::Play(q) => ("play", q.clone().unwrap_or_default()),
         Intent::Search(q) => ("search", q.clone()),
         Intent::Pause => ("pause", none),

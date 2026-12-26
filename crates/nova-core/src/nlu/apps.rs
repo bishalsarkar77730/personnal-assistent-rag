@@ -27,6 +27,7 @@ const fn app(id: &'static str, aliases: &'static str, launch: Launch, process: O
 }
 
 pub const BROWSER: &str = "browser";
+pub const MUSIC: &str = "youtube music";
 
 use Launch::{HomeFolder, Shell, Url};
 
@@ -99,9 +100,16 @@ impl Default for AppIndex {
 
 impl AppIndex {
     pub fn new(installed: impl IntoIterator<Item = (String, String)>) -> Self {
+        let installed: Vec<(String, String)> = installed.into_iter().collect();
+        let joined = |name: &str| tokenize(name).into_iter().map(|t| t.key).collect::<String>();
         let mut entries = Vec::new();
         for b in BUILTINS {
-            let app = App { id: b.id.into(), launch: b.launch.clone(), process: b.process };
+            let own = match b.launch {
+                Launch::Url(_) => installed.iter().find(|(name, id)| !id.trim().is_empty() && joined(name) == joined(b.id)),
+                _ => None,
+            };
+            let launch = own.map_or_else(|| b.launch.clone(), |(_, id)| Launch::AppId(id.clone()));
+            let app = App { id: b.id.into(), launch, process: b.process };
             for alias in std::iter::once(b.id).chain(b.aliases.split('|').filter(|a| !a.is_empty())) {
                 entries.push(Entry { key: fold(alias), words: Vec::new(), app: app.clone(), builtin: true });
             }
@@ -132,6 +140,10 @@ impl AppIndex {
         }
         names.sort_by_key(|n| n.to_lowercase());
         names
+    }
+
+    pub fn named(&self, id: &str) -> Option<&App> {
+        self.entries.iter().find(|e| e.builtin && e.app.id == id).map(|e| &e.app)
     }
 
     pub fn exact(&self, key: &str) -> Option<&App> {
@@ -187,6 +199,21 @@ mod tests {
         assert_eq!(find(&i, "photosynthesis"), None);
         assert_eq!(find(&i, "a bank account"), None);
         assert_eq!(find(&i, "do"), None);
+    }
+
+    #[test]
+    fn an_installed_app_is_used_instead_of_its_website() {
+        let i = AppIndex::new([("YouTube Music".to_string(), "Chrome._crx_music".to_string()), ("Netflix".to_string(), " ".to_string())]);
+        let launch = |said: &str| {
+            let keys: Vec<String> = tokenize(said).into_iter().map(|t| t.key).collect();
+            i.resolve(&keys.iter().map(String::as_str).collect::<Vec<_>>()).map(|a| a.launch.clone())
+        };
+        assert_eq!(launch("youtube music"), Some(Launch::AppId("Chrome._crx_music".into())));
+        assert_eq!(launch("yt music"), Some(Launch::AppId("Chrome._crx_music".into())));
+        assert_eq!(i.named(MUSIC).map(|a| a.launch.clone()), Some(Launch::AppId("Chrome._crx_music".into())));
+        assert_eq!(launch("youtube"), Some(Launch::Url("https://www.youtube.com")));
+        assert_eq!(launch("netflix"), Some(Launch::Url("https://www.netflix.com")));
+        assert_eq!(AppIndex::default().named(MUSIC).map(|a| a.launch.clone()), Some(Launch::Url("https://music.youtube.com")));
     }
 
     #[test]
