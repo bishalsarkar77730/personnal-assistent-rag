@@ -12,6 +12,7 @@ use crate::lang::pick;
 use crate::nlu::{Intent, parse};
 use crate::persona::me;
 use crate::pilot::{self, Crew, Finish, Job};
+use crate::routes::Route;
 use crate::screen::Desktop;
 use crate::tell;
 
@@ -48,6 +49,7 @@ impl Drop for OpenQuestion<'_> {
 struct Watcher<'a> {
     inner: &'a Inner,
     turn: u64,
+    learned: parking_lot::Mutex<Option<Route>>,
 }
 
 impl Crew for Watcher<'_> {
@@ -67,6 +69,10 @@ impl Crew for Watcher<'_> {
 
     fn cancelled(&self) -> bool {
         *self.inner.turn_id.borrow() != self.turn
+    }
+
+    fn learned(&self, route: Route) {
+        *self.learned.lock() = Some(route);
     }
 }
 
@@ -102,9 +108,10 @@ impl Inner {
         true
     }
 
-    pub(super) async fn use_screen(self: &Arc<Self>, turn: u64, job: Job) -> String {
+    pub(super) async fn use_screen(self: &Arc<Self>, turn: u64, job: Job, said: &str) -> String {
         let shown = Shown(self);
-        let watcher = Watcher { inner: self, turn };
+        let watcher = Watcher { inner: self, turn, learned: parking_lot::Mutex::default() };
+        let replayed = job.route.is_some();
         let opening =
             ControlView { task: job.task.clone(), step: String::new(), status: ControlStatus::Asking, guide: job.guide, marks: Vec::new() };
         if !self.settings.read().screen_control {
@@ -137,7 +144,19 @@ impl Inner {
             }
         };
         let finish = pilot::run(&self.brain, &self.endpoints(), job, desk, &watcher).await;
-        tracing::info!(result = finish_name(&finish), "screen task ended");
+        tracing::info!(result = finish_name(&finish), replayed, "screen task ended");
+        let learned = watcher.learned.lock().take();
+        match (&finish, learned) {
+            (Finish::Done(_), Some(route)) => {
+                if self.routes.lock().learn(said, route) {
+                    tracing::info!("the way this screen task was done is kept for next time");
+                    *self.last_habit.lock() = Some(said.to_string());
+                }
+            }
+            (Finish::Done(_), None) if replayed => *self.last_habit.lock() = Some(said.to_string()),
+            (Finish::Failed(_), _) if replayed => drop(self.routes.lock().unlearn(said)),
+            _ => {}
+        }
         drop(shown);
         match finish {
             Finish::Done(text) => text,

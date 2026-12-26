@@ -20,11 +20,16 @@ stays out of the way while you play.
 
 Nova keeps no to-dos, timers or reminders of its own. Ask for one and, with an AI key, it offers to add it in TaskPulse for you.
 
+"Close …" works for any open program or folder window, also ones Nova did not open: it asks the window to close, so an app with unsaved work can still ask you. A website open in a browser tab is not closed this way.
+
+With **Settings → General → Tell me when something needs me**, Nova speaks up when the battery falls to 20% and 10%, and when a download in your Downloads folder finishes. It stays quiet during a game.
+
 Shutdown, restart and sleep always ask for a yes first. Programs and scripts found by a search are shown but never started.
 
 ## What Nova learns from you
 
-Nova gets better the more you use it, and keeps what it learned on your PC.
+Nova gets better the more you use it, and keeps what it learned on your PC. **Knowledge → What Nova has learned** lists all of it,
+with a button to remove anything that is wrong.
 
 - **What you teach it.** Say "always use the YouTube Music app, not the browser", "aage se reports Excel mein kholna" or
   "next time …", and it saves that and follows it in every later conversation. With an AI key it also saves corrections and
@@ -32,13 +37,23 @@ Nova gets better the more you use it, and keeps what it learned on your PC.
   removes one.
 - **Installed apps first.** If a site such as YouTube Music is installed as an app, Nova opens and plays in the app, not in
   the browser.
-- **Shortcuts.** When the AI had to work out what a phrase of yours means, such as which app, song or volume, and it meant the
-  same thing twice, Nova remembers it and from then on does it at once, without calling the AI. Say "no" or "galat" right
-  after and that shortcut is dropped.
+- **Phrases it knows by heart.** When the AI had to work out what a phrase of yours means, such as which app, song or volume,
+  and it meant the same thing twice, Nova remembers it and from then on does it at once, without calling the AI.
+- **Screen tasks it can repeat.** When Nova finishes a task on the screen and the result was checked, it keeps the steps: which
+  button, which field, which keys. Asked the same way again, it repeats them without sending the screen to the AI. Before every
+  step it checks on the PC that the same button or field is really there, and it still asks before anything risky. If the
+  screen looks different, it goes back to the AI, which gets the old steps as a hint and needs fewer rounds. Tasks where you
+  had to help, or with something private on the screen, are not kept.
+- **Routines.** One phrase for several commands: "jab main work mode bolun to chrome kholo aur volume 30 karo", or
+  "when I say good night, mute and lock the pc". You can also add them on the Knowledge page. Each step must be a direct
+  command Nova understands by itself; shutdown, restart and sleep cannot be part of a routine.
+
+Say "no" or "galat" right after Nova used a learned phrase or screen task, and it drops it.
 
 Commands Nova understands by itself, such as apps, volume, files, music and the time, never use the AI. It is called only for
-open questions, for requests Nova has not met before and for work on the screen. Nova does not change its own program; it
-learns your preferences, facts and phrases.
+open questions, for requests Nova has not met before and for work on the screen. The Knowledge page counts the AI calls of
+today and how many requests were done without it. Nova does not change its own program; it learns your preferences, facts,
+phrases and steps.
 
 ## Working on your screen
 
@@ -61,6 +76,27 @@ While it works, the text of the active window, and sometimes a picture of the sc
 
 An animated star appears over your other apps while Nova listens, thinks or speaks, with the words below it. Its ring moves
 with the sound of the voice. Clicks go through it, and it never appears during games. Switch it off in **Settings → Voice**.
+
+### Only listen to my voice
+
+Nova can ignore spoken commands from other people. In **Settings → Voice**, download the voice check files (30 MB), choose
+**Teach Nova my voice** and say three full sentences. Then switch on **Only listen to my voice**. From then on each spoken
+command is compared with your voice on this PC, and a command in a clearly different voice is dropped before Nova acts on it.
+Typed commands and commands from your phone are not checked.
+
+What it stores is a list of numbers that describes how your voice sounds, in `voiceprint.json` in the data folder. No recording
+is kept and nothing is sent anywhere. **Forget my voice** deletes it.
+
+Its limits:
+
+- It is a convenience, not a lock. A recording of you, or someone who sounds much like you, can get through. Keep the
+  guardrails on for anything that matters.
+- When Nova is unsure, it accepts, so that your own commands are not refused. Very short phrases such as "Hey Nova" on their
+  own say too little about a voice and are always accepted; the command that follows is checked.
+- In tests with recordings of six voices, a different voice saying a full sentence was refused 117 times out of 135, and
+  the owner was never refused. The ones let through were voices that sound alike. Noise and distance from the microphone
+  make every voice harder to tell apart.
+- Teach it again if you change the microphone or your voice is refused, for example with a cold.
 
 ## From your phone
 

@@ -15,6 +15,12 @@ pub struct App {
     pub process: Option<&'static str>,
 }
 
+impl App {
+    pub fn running(name: &str) -> Self {
+        Self { id: name.split_whitespace().collect::<Vec<_>>().join(" "), launch: Launch::AppId(String::new()), process: None }
+    }
+}
+
 struct Builtin {
     id: &'static str,
     aliases: &'static str,

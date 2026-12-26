@@ -40,11 +40,23 @@ impl Paths {
     pub fn settings(&self) -> PathBuf {
         self.root.join("settings.json")
     }
+    pub fn routines(&self) -> PathBuf {
+        self.root.join("routines.json")
+    }
+    pub fn usage(&self) -> PathBuf {
+        self.root.join("usage.json")
+    }
+    pub fn routes(&self) -> PathBuf {
+        self.root.join("routes.json")
+    }
     pub fn habits(&self) -> PathBuf {
         self.root.join("habits.json")
     }
     pub fn router(&self) -> PathBuf {
         self.root.join("router.json")
+    }
+    pub fn voiceprint(&self) -> PathBuf {
+        self.root.join("voiceprint.json")
     }
     pub fn root(&self) -> &Path {
         &self.root
@@ -77,6 +89,7 @@ pub struct Settings {
     pub voice_output: bool,
     pub voice_gender: Gender,
     pub voice_input: bool,
+    pub only_my_voice: bool,
     pub speech_model: SpeechModel,
     pub voice_from: VoiceFrom,
     pub reply_in: ReplyIn,
@@ -90,6 +103,7 @@ pub struct Settings {
     pub phone_access: bool,
     pub screen_view: bool,
     pub floating_core: bool,
+    pub notices: bool,
     pub guardrails: Guardrails,
 }
 
@@ -103,6 +117,7 @@ impl Default for Settings {
             voice_output: true,
             voice_gender: Gender::Male,
             voice_input: false,
+            only_my_voice: false,
             speech_model: SpeechModel::Base,
             voice_from: VoiceFrom::Pc,
             reply_in: ReplyIn::Auto,
@@ -116,6 +131,7 @@ impl Default for Settings {
             phone_access: false,
             screen_view: false,
             floating_core: true,
+            notices: true,
             guardrails: Guardrails::default(),
         }
     }

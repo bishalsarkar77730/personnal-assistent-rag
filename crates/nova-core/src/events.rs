@@ -7,6 +7,7 @@ use crate::files::FileHit;
 use crate::knowledge::Stats;
 use crate::link::PhonesView;
 use crate::storage::StorageView;
+use crate::voice::owner::OwnerView;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -53,6 +54,7 @@ pub struct SystemView {
     pub charging: bool,
     pub gaming: bool,
     pub microphone: Option<String>,
+    pub owner: OwnerView,
 }
 
 #[derive(Debug, Clone, Serialize)]

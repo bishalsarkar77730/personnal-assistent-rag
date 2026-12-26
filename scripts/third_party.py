@@ -41,6 +41,7 @@ Whisper speech recognition models, OpenAI, MIT licence. https://github.com/opena
 Whisper-Hindi2Hinglish-Apex, Oriserve, Apache-2.0 licence. https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex
 Supertonic 3 voice, Supertone, OpenRAIL-M licence. https://huggingface.co/Supertone/supertonic-3
 paraphrase-multilingual-MiniLM-L12-v2, Sentence Transformers, Apache-2.0 licence. https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+CAM++ speaker verification model trained on VoxCeleb, 3D-Speaker, Alibaba DAMO Academy, Apache-2.0 licence. https://www.modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k
 
 Nova also includes the Vulkan loader, The Khronos Group, Apache-2.0 licence. https://github.com/KhronosGroup/Vulkan-Loader
 """

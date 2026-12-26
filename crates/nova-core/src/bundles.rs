@@ -1,7 +1,8 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::config::SpeechModel;
 use crate::download::{Bundle, RemoteFile};
+use crate::voice::owner::Check;
 use crate::voice::whisper::Ears;
 
 pub const EMBEDDER_ID: &str = "minilm-l12-multilingual-int8";
@@ -159,6 +160,24 @@ static VOICE_SMALL: Bundle = Bundle {
         sha256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
     }],
 };
+
+pub const OWNER_ID: &str = "campplus-voxceleb-16k";
+
+pub static OWNER: Bundle = Bundle {
+    name: "owner",
+    dir: "owner",
+    files: &[RemoteFile {
+        path: "voice.onnx",
+        url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
+        size: 29_596_979,
+        sha256: "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5",
+    }],
+};
+
+pub fn owner(models: &Path, print: PathBuf, enforce: bool) -> Check {
+    let model = OWNER.installed(models).then(|| OWNER.dir(models).join(OWNER.files[0].path));
+    Check { id: OWNER_ID, model, print, enforce }
+}
 
 pub fn ears(model: SpeechModel, models: &Path) -> Ears {
     let bundle = voice(model);

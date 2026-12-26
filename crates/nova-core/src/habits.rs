@@ -29,9 +29,13 @@ pub struct Habits {
 }
 
 pub fn key(said: &str) -> Option<String> {
+    key_within(said, 12)
+}
+
+pub fn key_within(said: &str, longest: usize) -> Option<String> {
     let words: Vec<String> = tokenize(said).into_iter().map(|t| t.key).collect();
     let vague: Vec<String> = tokenize(VAGUE).into_iter().map(|t| t.key).collect();
-    let plain = (2..=12).contains(&words.len()) && !said.contains('?') && !words.iter().any(|w| vague.contains(w));
+    let plain = (2..=longest).contains(&words.len()) && !said.contains('?') && !words.iter().any(|w| vague.contains(w));
     plain.then(|| words.join(" "))
 }
 
@@ -53,6 +57,12 @@ impl Habits {
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    pub fn list(&self) -> Vec<(String, Habit, bool)> {
+        let mut all: Vec<(String, Habit, bool)> = self.known.iter().map(|(k, h)| (k.clone(), h.clone(), h.seen >= TRUSTED_AFTER)).collect();
+        all.sort_by(|a, b| a.0.cmp(&b.0));
+        all
     }
 
     pub fn recall(&mut self, said: &str) -> Option<Habit> {

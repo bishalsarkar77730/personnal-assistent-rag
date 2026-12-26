@@ -68,8 +68,11 @@ impl Inner {
             let mut tick = tokio::time::interval(TICK);
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             let mut clear = 0;
+            let mut ticks = 0u64;
             loop {
                 tick.tick().await;
+                ticks += 1;
+                i.look_around(ticks).await;
                 let enabled = i.settings.read().pause_while_gaming;
                 if enabled && gaming::fullscreen_app_running() {
                     clear = 0;
@@ -107,6 +110,7 @@ impl Inner {
         let models = self.paths.models();
         let ears = s.voice_input.then(|| bundles::usable_voice(s.speech_model, &models)).flatten();
         self.voice.send(Control::Listen(ears.map(|model| bundles::ears(model, &models))));
+        self.voice.send(Control::Owner(bundles::owner(&models, self.paths.voiceprint(), s.only_my_voice)));
         let local = s.voice_output && s.voice_from == VoiceFrom::Pc && bundles::SPEECH.installed(&models);
         speaker::use_local(local.then(|| bundles::SPEECH.dir(&models)));
     }
@@ -195,6 +199,10 @@ impl Inner {
             }
             VoiceEvent::Level(level) => this.emit_level(level),
             VoiceEvent::Problem(text) => this.notice("error", text),
+            VoiceEvent::Owner(owner) => {
+                this.system.lock().owner = owner;
+                this.emit(Event::System { system: this.system.lock().clone() });
+            }
         }
     }
 

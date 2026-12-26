@@ -227,10 +227,19 @@ impl Knowledge {
         Ok(self.memories().len())
     }
 
+    pub fn forget_exact(&mut self, memory: &str) -> Result<bool> {
+        let memory = memory.trim().to_lowercase();
+        Ok(!self.drop_memories(|fact| fact == memory)?.is_empty())
+    }
+
     pub fn forget(&mut self, about: &str) -> Result<Vec<String>> {
         let about = about.to_lowercase();
         let words: Vec<&str> = about.split(|c: char| !c.is_alphanumeric()).filter(|w| w.chars().count() >= 3).collect();
         ensure!(!words.is_empty(), "say what to forget");
+        self.drop_memories(|fact| words.iter().all(|w| fact.contains(w)))
+    }
+
+    fn drop_memories(&mut self, unwanted: impl Fn(&str) -> bool) -> Result<Vec<String>> {
         let fact = |line: &str| line.trim().strip_prefix("[Memory")?.split_once(']').map(|(_, f)| f.trim().to_lowercase());
         let path = self.dir.join(MEMORY_FILE);
         let text = fs::read_to_string(&path).unwrap_or_default();
@@ -238,7 +247,7 @@ impl Knowledge {
         let mut gone = Vec::new();
         for block in text.split("\n\n").map(str::trim).filter(|b| !b.is_empty()) {
             match fact(block) {
-                Some(f) if words.iter().all(|w| f.contains(w)) => gone.extend(block.split_once(']').map(|(_, f)| f.trim().to_string())),
+                Some(f) if unwanted(&f) => gone.extend(block.split_once(']').map(|(_, f)| f.trim().to_string())),
                 _ => {
                     kept.push_str(block);
                     kept.push_str("\n\n");

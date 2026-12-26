@@ -28,11 +28,18 @@
     "allow-move-data",
     "allow-open-file",
     "allow-reveal-file",
+    "allow-learned",
+    "allow-forget-learned",
+    "allow-save-routine",
+    "allow-delete-routine",
     "allow-open-link",
     "allow-pick-folder",
     "allow-phone-add",
     "allow-phone-add-cancel",
     "allow-phone-answer",
-    "allow-phone-remove"
+    "allow-phone-remove",
+    "allow-voice-teach",
+    "allow-voice-teach-cancel",
+    "allow-voice-forget"
   ]
 }

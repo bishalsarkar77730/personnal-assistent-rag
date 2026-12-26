@@ -23,6 +23,14 @@ export function createSettings(app) {
     remove: "Remove the voice files",
     removeTitle: "Remove Nova\u2019s voice from this PC?",
   });
+  const voiceCheck = createBundle(app, "owner", byId("owner-bundle"), {
+    title: "Voice check files",
+    label: "Voice check download",
+    remove: "Remove the voice check files",
+    removeTitle: "Remove the voice check?",
+  });
+  const teach = byId("owner-teach");
+  const forget = byId("owner-forget");
 
   const read = (field) => (field.type === "checkbox" ? field.checked : field.value.trim());
 
@@ -129,6 +137,29 @@ export function createSettings(app) {
         : "Download the voice files below for a fast Hindi and English voice. Until then the text of each reply is sent to Microsoft to be spoken.");
   }
 
+  function drawOwner() {
+    const { owner } = app.data.system;
+    const ready = app.data.bundles.find(({ name }) => name === "owner")?.installed;
+    const teaching = owner.heard !== null;
+    setText(byId("owner-note"), teaching
+      ? `Listening. Say a full sentence in your usual voice, ${owner.wanted} times. Heard ${owner.heard} of ${owner.wanted}.`
+      : owner.known
+        ? "Nova knows your voice. It is kept on this PC as a list of numbers, not as a recording."
+        : ready
+          ? `Nova has not learned your voice yet. It takes ${owner.wanted} spoken sentences.`
+          : "Download the voice check files below, then teach Nova your voice.");
+    const bar = byId("owner-progress");
+    bar.hidden = !teaching;
+    bar.max = owner.wanted;
+    bar.value = owner.heard ?? 0;
+    const problem = byId("owner-problem");
+    problem.hidden = !owner.problem;
+    setText(problem, owner.problem ?? "");
+    setText(teach, teaching ? "Cancel" : owner.known ? "Teach it again" : "Teach Nova my voice");
+    teach.disabled = !ready && !teaching;
+    forget.hidden = !owner.known || teaching;
+  }
+
   const groups = [...form.querySelectorAll(".section")];
   const links = [...byId("settings-nav").children];
   const pick = byId("section-pick");
@@ -156,6 +187,11 @@ export function createSettings(app) {
     else if (fields.includes(event.target) && event.target.matches("input:not([type=checkbox], [type=radio])")) save(event.target);
     else return;
     event.preventDefault();
+  });
+  teach.addEventListener("click", () => app.attempt(app.data.system.owner.heard === null ? "voice_teach" : "voice_teach_cancel"));
+  forget.addEventListener("click", async () => {
+    const sure = await app.ask("Forget your voice?", "Nova deletes what it learned about your voice and listens to everyone again.", "Forget", true);
+    if (sure && (await app.attempt("voice_forget"))) teach.focus();
   });
   keySave.addEventListener("click", saveKey);
   byId("key-get").addEventListener("click", () => app.openLink(KEY_PAGE));
@@ -188,11 +224,14 @@ export function createSettings(app) {
       const { settings, system } = app.data;
       const heard = settings.voice_input ? system.microphone ? `Using ${system.microphone}. ` : "No microphone found. " : "";
       setText(byId("voice_input-note"), `${heard}Speech is recognised on this PC. The sound is never sent anywhere.`);
+      drawOwner();
     },
     drawBundles() {
       bundle.draw();
       spoken.draw();
+      voiceCheck.draw();
       drawSpeech();
+      drawOwner();
     },
   };
 }

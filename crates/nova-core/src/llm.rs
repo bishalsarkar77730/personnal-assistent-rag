@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
@@ -160,6 +161,7 @@ pub struct Brain {
     effort: Mutex<HashMap<String, usize>>,
     warmed: Mutex<Option<Instant>>,
     search_down_until: Mutex<Option<Instant>>,
+    requests: AtomicU64,
 }
 
 const EFFORTS: [Option<&str>; 3] = [Some("minimal"), Some("low"), None];
@@ -204,7 +206,12 @@ impl Brain {
             effort: Mutex::default(),
             warmed: Mutex::default(),
             search_down_until: Mutex::default(),
+            requests: AtomicU64::new(0),
         }
+    }
+
+    pub fn take_requests(&self) -> u64 {
+        self.requests.swap(0, Ordering::SeqCst)
     }
 
     pub fn warm(&self, ep: &Endpoints) {
@@ -234,6 +241,7 @@ impl Brain {
         let url = format!("{}/v1beta/models/{}:generateContent", ep.gemini_url.trim_end_matches('/'), ep.gemini_model);
         let request = self.http.post(url).header("x-goog-api-key", key).json(&body).timeout(SEARCH_WITHIN);
         let pause = |time| *self.search_down_until.lock() = Some(Instant::now() + time);
+        self.requests.fetch_add(1, Ordering::SeqCst);
         let response = match request.send().await {
             Ok(response) if response.status().is_success() => response,
             Ok(response) => {
@@ -518,6 +526,7 @@ impl Brain {
         let mut attempt = 0;
         loop {
             attempt += 1;
+            self.requests.fetch_add(1, Ordering::SeqCst);
             let request = self.http.post(&url).header("x-goog-api-key", key.clone()).json(body);
             let failure = match self.stream(request, self.timeouts.cloud_first, said, screen, parse_gemini).await {
                 Ok(step) => return Ok(step),

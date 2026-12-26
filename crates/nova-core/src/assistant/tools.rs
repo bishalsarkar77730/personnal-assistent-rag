@@ -12,6 +12,7 @@ use super::Inner;
 use crate::events::State;
 use crate::files::FileHit;
 use crate::llm::{ToolHost, ToolSpec};
+use crate::nlu::apps::App;
 use crate::nlu::text::tokenize;
 use crate::nlu::{FileKind, FileQuery};
 use crate::pilot::Job;
@@ -115,6 +116,14 @@ impl Tools {
                 let id = i.open_app(app).await?;
                 Ok(json!({"opened": id}))
             }
+            "close_app" => {
+                let wanted = text(&args, "name")?;
+                let tokens = tokenize(wanted);
+                let words: Vec<&str> = tokens.iter().map(|t| t.key.as_str()).collect();
+                let app = i.apps.read().resolve(&words).cloned().unwrap_or_else(|| App::running(wanted));
+                let answer = i.want_closed(app).await?;
+                Ok(json!({"result": answer.text}))
+            }
             "find_files" => {
                 let q = FileQuery {
                     words: args["words"].as_str().unwrap_or_default().chars().take(200).collect(),
@@ -133,6 +142,8 @@ impl Tools {
                     task: text(&args, "task")?.to_string(),
                     guide: args["guide"].as_bool().unwrap_or(false),
                     rules: i.settings.read().guardrails.clone(),
+                    route: None,
+                    hint: Vec::new(),
                 };
                 *self.screen.lock() = Some(job);
                 self.screen_wanted.notify_one();
@@ -234,6 +245,12 @@ impl ToolHost for Tools {
                 "open_app",
                 "Open an installed app, website shortcut or standard folder on the user's PC.",
                 json!({"name": s("Name, e.g. Chrome")}),
+                &["name"],
+            ),
+            spec(
+                "close_app",
+                "Close an app, program or folder window that is open on the user's PC. The result says what happened, or that the user was asked first.",
+                json!({"name": s("Name of the app or window, e.g. Chrome")}),
                 &["name"],
             ),
             spec(

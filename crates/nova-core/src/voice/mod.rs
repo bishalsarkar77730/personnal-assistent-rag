@@ -6,6 +6,7 @@ pub mod gate;
 pub mod human;
 pub mod input;
 pub mod local;
+pub mod owner;
 pub mod repair;
 pub mod speaker;
 pub mod whisper;

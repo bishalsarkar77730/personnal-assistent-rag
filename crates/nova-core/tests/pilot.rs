@@ -10,6 +10,7 @@ use nova_core::events::{ControlStatus, ControlView};
 use nova_core::guard::{Guardrails, Rule};
 use nova_core::llm::{Brain, Endpoints, Timeouts};
 use nova_core::pilot::{Crew, Finish, Job, Limits, run_within};
+use nova_core::routes::Route;
 use serde_json::{Value, json};
 
 mod model_server;
@@ -79,6 +80,7 @@ struct FakeCrew {
     shown: Mutex<Vec<ControlView>>,
     instructions: Mutex<VecDeque<String>>,
     cancelled: Mutex<bool>,
+    learned: Mutex<Option<Route>>,
 }
 
 impl FakeCrew {
@@ -109,6 +111,9 @@ impl Crew for FakeCrew {
     }
     fn instruction(&self) -> Option<String> {
         self.instructions.lock().unwrap().pop_front()
+    }
+    fn learned(&self, route: Route) {
+        *self.learned.lock().unwrap() = Some(route);
     }
     fn cancelled(&self) -> bool {
         *self.cancelled.lock().unwrap()
@@ -174,7 +179,12 @@ fn verdict(achieved: bool, summary: &str) -> Reply {
 }
 
 fn limits() -> Limits {
-    Limits { settle: Duration::from_millis(1), guide_poll: Duration::from_millis(15), ..Limits::default() }
+    Limits {
+        settle: Duration::from_millis(1),
+        guide_poll: Duration::from_millis(15),
+        replay_wait: Duration::from_millis(40),
+        ..Limits::default()
+    }
 }
 
 fn endpoints(gemini: &str, ollama: &str) -> Endpoints {
@@ -193,6 +203,7 @@ fn timeouts() -> Timeouts {
 }
 
 struct Case {
+    route: Mutex<Option<Route>>,
     limits: Limits,
     rules: Guardrails,
     guide: bool,
@@ -205,6 +216,7 @@ impl Case {
     async fn new(view: View, script: Vec<Reply>) -> Self {
         let desk = FakeDesk::new(view, applying);
         Self {
+            route: Mutex::default(),
             limits: limits(),
             rules: Guardrails::default(),
             guide: false,
@@ -218,7 +230,13 @@ impl Case {
         self.run_on(task, &ep).await
     }
     async fn run_on(&self, task: &str, ep: &Endpoints) -> Finish {
-        let job = Job { task: task.into(), guide: self.guide, rules: self.rules.clone() };
+        let job = Job {
+            task: task.into(),
+            guide: self.guide,
+            rules: self.rules.clone(),
+            route: self.route.lock().unwrap().take(),
+            hint: Vec::new(),
+        };
         let brain = Brain::new(timeouts());
         let work = run_within(self.limits.clone(), &brain, ep, job, self.desk.clone(), &self.crew);
         tokio::time::timeout(Duration::from_secs(20), work).await.unwrap()
@@ -690,4 +708,90 @@ async fn a_local_model_that_cannot_see_says_so() {
         assert!(case.desk.acts().is_empty());
         assert_eq!(ollama.count(), 1);
     }
+}
+
+async fn taught() -> Route {
+    let case = Case::new(
+        editor(),
+        vec![calls(&[typing(1, "Kiraana")]), calls(&[click(2)]), finish("ho gaya"), verdict(true, "Title likh kar save kiya.")],
+    )
+    .await;
+    assert!(matches!(case.run("Title mein Kiraana likh kar save karo").await, Finish::Done(_)));
+    case.crew.learned.lock().unwrap().take().unwrap()
+}
+
+#[tokio::test]
+async fn a_finished_screen_task_is_done_again_without_the_model() {
+    let route = taught().await;
+    assert_eq!(route.steps.len(), 2);
+    assert_eq!(route.ends_in, "WriterApp");
+
+    let mut moved = editor();
+    for e in &mut moved.elements {
+        e.id += 500;
+        e.area.x += 333;
+    }
+    let again = Case::new(moved, vec![]).await;
+    *again.route.lock().unwrap() = Some(route);
+    let finish = again.run("Title mein Kiraana likh kar save karo").await;
+    assert!(matches!(&finish, Finish::Done(text) if text.contains("pichhli baar")), "{finish:?}");
+    let typed = Action::Type { text: "Kiraana".into(), target: Some(Target::Element(501)), replace: false };
+    assert_eq!(again.desk.acts(), [typed, clicked(502)]);
+    assert_eq!(again.model.seen().len(), 0);
+    assert!(again.crew.learned.lock().unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_learned_way_that_no_longer_fits_goes_back_to_the_model() {
+    let route = taught().await;
+    let mut changed = editor();
+    changed.elements.retain(|e| e.name != "Save");
+    changed.elements.push(element(7, "Button", "Save as"));
+    let again = Case::new(changed, vec![calls(&[click(7)]), finish("ho gaya"), verdict(true, "Save as se save kiya.")]).await;
+    *again.route.lock().unwrap() = Some(route);
+    assert_eq!(again.run("Title mein Kiraana likh kar save karo").await, Finish::Done("Save as se save kiya.".into()));
+    let typed = Action::Type { text: "Kiraana".into(), target: Some(Target::Element(1)), replace: false };
+    assert_eq!(again.desk.acts(), [typed, clicked(7)]);
+    assert!(
+        again
+            .prompt(0)
+            .contains("<learned>\nin WriterApp: type \"Kiraana\" into Edit \"Title\"\nin WriterApp: click Button \"Save\"\n</learned>")
+    );
+    assert!(again.prompt(0).contains("the learned steps stopped fitting the screen here"));
+    let relearned = again.crew.learned.lock().unwrap().take().unwrap();
+    assert_eq!(relearned.steps.len(), 2);
+}
+
+#[tokio::test]
+async fn a_learned_way_still_asks_before_sending_and_is_not_used_elsewhere() {
+    let case = Case::new(chat(), vec![calls(&[click(4)]), finish("bhej diya"), verdict(true, "Bhej diya.")]).await;
+    *case.crew.answer.lock().unwrap() = Some(true);
+    assert!(matches!(case.run("message bhejo").await, Finish::Done(_)));
+    let route = case.crew.learned.lock().unwrap().take().unwrap();
+
+    let refused = Case::new(chat(), vec![]).await;
+    *refused.crew.answer.lock().unwrap() = Some(false);
+    *refused.route.lock().unwrap() = Some(route.clone());
+    assert!(matches!(refused.run("message bhejo").await, Finish::Declined(_)));
+    assert_eq!(refused.crew.questions().len(), 1);
+    assert!(refused.desk.deeds().is_empty());
+
+    let elsewhere = Case::new(editor(), vec![finish("nahi hua")]).await;
+    *elsewhere.route.lock().unwrap() = Some(route);
+    let finish = elsewhere.run("message bhejo").await;
+    assert!(elsewhere.desk.deeds().is_empty(), "{finish:?}");
+}
+
+#[tokio::test]
+async fn a_click_on_a_point_is_kept_by_what_was_under_it() {
+    let point = ("click", json!({"step": "s", "risky": false, "label": "Bold", "x": 500, "y": 115}));
+    let case = Case::new(
+        editor(),
+        vec![calls(&[click(2)]), calls(&[("look_closer", json!({}))]), calls(&[point]), finish("ho gaya"), verdict(true, "Kiya.")],
+    )
+    .await;
+    let finish = case.run("kuch karo").await;
+    assert!(matches!(finish, Finish::Done(_)), "{finish:?}");
+    let learned = case.crew.learned.lock().unwrap().take().unwrap();
+    assert_eq!(learned.lines(), ["in WriterApp: click Button \"Save\"", "in WriterApp: click Button \"Bold\""]);
 }

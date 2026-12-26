@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use nova_core::assistant::Assistant;
+use nova_core::assistant::learned::LearnedView;
 use nova_core::config::Settings;
 use nova_core::events::Snapshot;
 use nova_core::link::firewall;
@@ -158,6 +159,32 @@ pub fn move_data(app: AppHandle, assistant: State<'_, Assistant>, folder: Option
 }
 
 #[tauri::command(async)]
+pub fn learned(assistant: State<'_, Assistant>) -> LearnedView {
+    assistant.learned()
+}
+
+#[tauri::command(async)]
+pub fn forget_learned(assistant: State<'_, Assistant>, kind: String, key: String) -> Reply {
+    match kind.as_str() {
+        "memory" => assistant.forget_memory(&key),
+        "shortcut" => assistant.forget_shortcut(&key),
+        "screen_task" => assistant.forget_screen_task(&key),
+        _ => Err(anyhow::anyhow!("there is nothing of that kind to forget")),
+    }
+    .map_err(plain)
+}
+
+#[tauri::command(async)]
+pub fn save_routine(assistant: State<'_, Assistant>, name: String, steps: Vec<String>) -> Reply {
+    assistant.save_routine(&name, steps).map(drop).map_err(plain)
+}
+
+#[tauri::command(async)]
+pub fn delete_routine(assistant: State<'_, Assistant>, name: String) -> Reply {
+    assistant.delete_routine(&name).map_err(plain)
+}
+
+#[tauri::command(async)]
 pub fn open_file(assistant: State<'_, Assistant>, path: String) -> Reply {
     assistant.open_file(&path).map_err(plain)
 }
@@ -185,4 +212,19 @@ pub fn phone_answer(assistant: State<'_, Assistant>, yes: bool) {
 #[tauri::command(async)]
 pub fn phone_remove(assistant: State<'_, Assistant>, id: String) -> Reply {
     assistant.phone_remove(&id).map_err(plain)
+}
+
+#[tauri::command(async)]
+pub fn voice_teach(assistant: State<'_, Assistant>) -> Reply {
+    assistant.voice_teach().map_err(plain)
+}
+
+#[tauri::command(async)]
+pub fn voice_teach_cancel(assistant: State<'_, Assistant>) {
+    assistant.voice_teach_cancel();
+}
+
+#[tauri::command(async)]
+pub fn voice_forget(assistant: State<'_, Assistant>) -> Reply {
+    assistant.voice_forget().map_err(plain)
 }

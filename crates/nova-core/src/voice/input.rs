@@ -10,6 +10,7 @@ use cpal::{ErrorKind, SampleFormat};
 
 use super::capture::{RATE, Resampler, Segmenter};
 use super::gate::{Heard, WakeGate, calls};
+use super::owner::{Check, Owner, OwnerView};
 use super::whisper::{Ears, Whisper};
 use crate::system::plugged_in;
 
@@ -19,6 +20,8 @@ pub enum Control {
     Speaking(bool),
     FollowUp(Duration),
     Rest(Duration),
+    Owner(Check),
+    Teach(bool),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +33,7 @@ pub enum VoiceEvent {
     Command(String),
     Level(u8),
     Problem(String),
+    Owner(OwnerView),
 }
 
 pub struct VoiceInput {
@@ -89,6 +93,7 @@ struct Worker {
     gate: WakeGate,
     gate_was_open: bool,
     level_at: Instant,
+    owner: Owner,
 }
 
 impl Worker {
@@ -117,6 +122,7 @@ impl Worker {
             gate: WakeGate::default(),
             gate_was_open: false,
             level_at: now,
+            owner: Owner::default(),
         }
     }
 
@@ -163,6 +169,14 @@ impl Worker {
             }
             Control::FollowUp(window) => self.gate.open(Instant::now() + ECHO_TAIL, window),
             Control::Rest(time) => self.resting_until = Instant::now() + time,
+            Control::Owner(check) => {
+                let view = self.owner.set(check);
+                (self.emit)(VoiceEvent::Owner(view));
+            }
+            Control::Teach(on) => {
+                let view = self.owner.teach(on);
+                (self.emit)(VoiceEvent::Owner(view));
+            }
         }
         if self.ears.is_none() || self.suspended {
             self.wake = None;
@@ -170,6 +184,9 @@ impl Worker {
             self.loading = None;
             self.gate.close();
             self.segmenter.reset();
+            if let Some(view) = self.owner.rest() {
+                (self.emit)(VoiceEvent::Owner(view));
+            }
             if self.mic.take().is_some() {
                 (self.emit)(VoiceEvent::Stopped);
             }
@@ -217,6 +234,9 @@ impl Worker {
         }
         if self.wake.is_some() && now.duration_since(self.wake_used) > MODEL_IDLE {
             self.wake = None;
+        }
+        if let Some(view) = self.owner.tick(now) {
+            (self.emit)(VoiceEvent::Owner(view));
         }
 
         let Some(mic) = &mut self.mic else {
@@ -266,9 +286,15 @@ impl Worker {
             (self.emit)(VoiceEvent::Level(super::loudness(&samples)));
         }
         for speech in self.segmenter.push(&samples) {
+            if self.owner.teaching() {
+                let view = self.owner.learn(&speech);
+                (self.emit)(VoiceEvent::Owner(view));
+                continue;
+            }
             let started = at - Duration::from_secs_f32(speech.len() as f32 / RATE as f32);
             match self.understand(&speech, started) {
                 Ok(Heard::Ignore) => {}
+                Ok(Heard::Wake | Heard::Command(_)) if !self.owner.allows(&speech) => self.gate.close(),
                 Ok(Heard::Wake) => {
                     (self.emit)(VoiceEvent::Wake);
                     self.get_ready();

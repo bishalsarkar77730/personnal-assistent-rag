@@ -5,6 +5,7 @@ import { createConversation } from "./js/conversation.js";
 import { createComposer } from "./js/composer.js";
 import { createStorage } from "./js/storage.js";
 import { createKnowledge } from "./js/knowledge.js";
+import { createLearned } from "./js/learned.js";
 import { createSettings } from "./js/settings.js";
 import { createGuardrails } from "./js/guardrails.js";
 import { createPhones } from "./js/phones.js";
@@ -140,6 +141,7 @@ const handlers = {
   knowledge: ({ knowledge }) => {
     app.data.knowledge = knowledge;
     app.knowledge.drawCounts();
+    app.learned?.refresh();
   },
   settings: ({ settings, has_key }) => {
     Object.assign(app.data, { settings, has_key });
@@ -182,6 +184,7 @@ async function start() {
   app.presence ??= createPresence(app);
   app.layout ??= createLayout((view) => {
     if (view !== "talk") app.storage?.refresh();
+    if (view === "knowledge") app.learned?.refresh();
     app.phones?.shown();
   });
   app.layout.open("talk");
@@ -206,6 +209,7 @@ async function start() {
   app.composer = createComposer(app);
   app.storage = createStorage(app);
   app.knowledge = createKnowledge(app);
+  app.learned = createLearned(app);
   app.settings = createSettings(app);
   app.telemetry = createTelemetry(app);
   app.guardrails = createGuardrails(app);

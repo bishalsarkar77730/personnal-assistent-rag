@@ -1,6 +1,8 @@
 mod actions;
 pub(crate) mod chat;
+pub mod learned;
 mod lifecycle;
+mod owner;
 mod phone;
 mod screen_task;
 mod tools;
@@ -35,10 +37,14 @@ use crate::link::Link;
 use crate::llm::{Brain, Endpoints, LlmError, Timeouts};
 use crate::nlu::PowerAction;
 use crate::nlu::apps::{App, AppIndex};
+use crate::notices;
 use crate::persona;
 use crate::router::Router;
+use crate::routes::Routes;
+use crate::routines::Routines;
 use crate::storage::{Choice, Storage, StorageView};
 use crate::system::StatusReader;
+use crate::usage::Meter;
 use crate::vault;
 use crate::voice::input::{Control, VoiceInput};
 use crate::voice::speaker;
@@ -130,6 +136,12 @@ struct Inner {
     web: Web,
     knowledge: Mutex<Knowledge>,
     habits: Mutex<Habits>,
+    routes: Mutex<Routes>,
+    routines: Mutex<Routines>,
+    meter: Mutex<Meter>,
+    by_learning: AtomicBool,
+    battery: Mutex<notices::Battery>,
+    arrivals: Mutex<notices::Downloads>,
     last_habit: Mutex<Option<String>>,
     earlier_habit: Mutex<Option<String>>,
     embedder: Arc<LazyEmbedder>,
@@ -182,6 +194,12 @@ impl Assistant {
             talking_with: AtomicBool::new(false),
             knowledge,
             habits: Mutex::new(Habits::open(&paths.habits())),
+            routes: Mutex::new(Routes::open(&paths.routes())),
+            routines: Mutex::new(Routines::open(&paths.routines())),
+            meter: Mutex::new(Meter::open(&paths.usage())),
+            by_learning: AtomicBool::new(false),
+            battery: Mutex::default(),
+            arrivals: Mutex::default(),
             last_habit: Mutex::default(),
             earlier_habit: Mutex::default(),
             embedder: Arc::new(LazyEmbedder::new(bundles::SEARCH.dir(&paths.models()), bundles::EMBEDDER_ID)),
@@ -311,6 +329,9 @@ impl Assistant {
         if new.voice_input {
             ensure!(bundles::usable_voice(new.speech_model, &i.paths.models()).is_some(), "Download the speech files first.");
         }
+        if new.only_my_voice && !i.settings.read().only_my_voice {
+            i.owner_ready()?;
+        }
         new.save(&i.paths.settings())?;
         guard::set(&new.guardrails);
         let new_voice = (new.voice_gender != persona::current()).then_some(new.voice_gender);
@@ -388,6 +409,9 @@ impl Assistant {
             let mut s = self.settings();
             s.voice_input = false;
             self.save_settings(s)?;
+        }
+        if bundle.name == "owner" {
+            self.voice_check_off()?;
         }
         tokio::task::spawn_blocking(move || -> Result<()> {
             if bundle.name == "search" {
@@ -557,6 +581,7 @@ impl Inner {
             "search" => Ok(&bundles::SEARCH),
             "voice" => Ok(bundles::voice(self.settings.read().speech_model)),
             "speech" => Ok(&bundles::SPEECH),
+            "owner" => Ok(&bundles::OWNER),
             _ => Err(anyhow!("unknown model")),
         }
     }
@@ -565,7 +590,8 @@ impl Inner {
         let models = self.paths.models();
         let downloads = self.downloads.lock();
         let listening = bundles::voice(self.settings.read().speech_model);
-        [("Smart search", &bundles::SEARCH), ("Voice recognition", listening), ("Nova’s voice", &bundles::SPEECH)]
+        let voice_check = ("Voice check", &bundles::OWNER);
+        [("Smart search", &bundles::SEARCH), ("Voice recognition", listening), ("Nova’s voice", &bundles::SPEECH), voice_check]
             .into_iter()
             .map(|(title, b)| {
                 let d = downloads.get(b.name).cloned().unwrap_or_default();

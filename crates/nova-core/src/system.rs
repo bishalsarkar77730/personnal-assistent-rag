@@ -65,10 +65,10 @@ use windows::Win32::UI::Shell::{
     SHParseDisplayName, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING, Shell, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, EnumChildWindows, EnumWindows, GW_OWNER, GetSystemMetrics, GetWindow, GetWindowRect,
-    GetWindowThreadProcessId, HWND_MESSAGE, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SC_MONITORPOWER, SM_CXVIRTUALSCREEN,
-    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_SHOWNORMAL, SendMessageW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE,
-    WM_SYSCOMMAND,
+    CreateWindowExW, DestroyWindow, EnumChildWindows, EnumWindows, GW_OWNER, GetClassNameW, GetSystemMetrics, GetWindow, GetWindowRect,
+    GetWindowTextW, GetWindowThreadProcessId, HWND_MESSAGE, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SC_MONITORPOWER,
+    SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_SHOWNORMAL, SendMessageW, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_CLOSE, WM_SYSCOMMAND,
 };
 use windows::core::{BOOL, BSTR, GUID, HRESULT, HSTRING, PCWSTR, PWSTR, w};
 
@@ -87,6 +87,25 @@ const APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x9f
 const LINK_TARGET: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0xb9b4b3fc_2b51_4a42_b5d8_324146afcf25), pid: 2 };
 const LINK_ARGUMENTS: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0x436f2667_14e2_4feb_b30a_146c53b5b674), pid: 100 };
 const WEB_APP_HOSTS: [&str; 6] = ["chrome_proxy.exe", "msedge_proxy.exe", "brave_proxy.exe", "chrome.exe", "msedge.exe", "brave.exe"];
+const SHARED_HOSTS: [&str; 16] = [
+    "explorer.exe",
+    "cmd.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "conhost.exe",
+    "wt.exe",
+    "windowsterminal.exe",
+    "rundll32.exe",
+    "msiexec.exe",
+    "mmc.exe",
+    "wscript.exe",
+    "cscript.exe",
+    "java.exe",
+    "javaw.exe",
+    "python.exe",
+    "pythonw.exe",
+];
+const FOLDER_WINDOW: &str = "CabinetWClass";
 const OPEN_AT: &str = "--app-launch-url-for-shortcuts-menu-item=";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -292,12 +311,73 @@ fn is_web_app(target: &Path, arguments: &str) -> bool {
         && arguments.split_whitespace().any(|a| a.len() > "--app-id=".len() && a.starts_with("--app-id="))
 }
 
-fn web_app(id: &str) -> Option<(PathBuf, String)> {
+fn shortcut(id: &str) -> Option<(PathBuf, String)> {
     let item: IShellItem2 = unsafe { SHCreateItemFromParsingName(&HSTRING::from(format!("shell:AppsFolder\\{id}")), None) }.ok()?;
     let read = |key: &PROPERTYKEY| unsafe { item.GetString(key) }.ok().and_then(take_string);
-    let target = PathBuf::from(read(&LINK_TARGET)?);
-    let arguments = read(&LINK_ARGUMENTS)?;
-    (is_web_app(&target, &arguments) && target.is_file()).then_some((target, arguments))
+    Some((PathBuf::from(read(&LINK_TARGET)?), read(&LINK_ARGUMENTS).unwrap_or_default()))
+}
+
+fn web_app(id: &str) -> Option<(PathBuf, String)> {
+    shortcut(id).filter(|(target, arguments)| is_web_app(target, arguments) && target.is_file())
+}
+
+fn own_image(id: &str, target: Option<&Path>) -> Option<String> {
+    let named = |path: &Path| path.file_name().map(|n| n.to_string_lossy().into_owned());
+    let image = target.and_then(named).or_else(|| named(Path::new(id)))?;
+    let lower = image.to_ascii_lowercase();
+    let shared = SHARED_HOSTS.contains(&lower.as_str()) || WEB_APP_HOSTS.contains(&lower.as_str());
+    (lower.ends_with(".exe") && !shared).then_some(image)
+}
+
+fn squeezed(text: &str) -> String {
+    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+fn image_is(image: &str, name: &str) -> bool {
+    let stem = squeezed(image.rsplit_once('.').map_or(image, |(stem, _)| stem));
+    let name = squeezed(name);
+    name.chars().count() >= 3 && (stem == name || stem.strip_prefix(&name).is_some_and(|rest| matches!(rest, "32" | "64" | "x64" | "app")))
+}
+
+fn title_is(title: &str, name: &str) -> bool {
+    let (title, name) = (title.trim().to_lowercase(), name.trim().to_lowercase());
+    name.chars().count() >= 3
+        && (title == name || [" - ", " \u{2013} ", " \u{2014} ", " | "].iter().any(|dash| title.ends_with(&format!("{dash}{name}"))))
+}
+
+fn window_text(window: HWND, class: bool) -> String {
+    let mut buffer = [0u16; 512];
+    let length = if class { unsafe { GetClassNameW(window, &mut buffer) } } else { unsafe { GetWindowTextW(window, &mut buffer) } };
+    String::from_utf16_lossy(&buffer[..length.max(0) as usize])
+}
+
+fn closable(window: HWND) -> bool {
+    let owned = unsafe { GetWindow(window, GW_OWNER) }.is_ok_and(|owner| !owner.is_invalid());
+    !owned
+        && unsafe { IsWindowVisible(window) }.as_bool()
+        && has_area(window)
+        && cloaked(window) == 0
+        && window_process(window) != std::process::id()
+}
+
+fn folder_windows(name: Option<&str>) -> Vec<HWND> {
+    top_level_windows()
+        .into_iter()
+        .filter(|w| closable(*w) && window_text(*w, true) == FOLDER_WINDOW)
+        .filter(|w| name.is_none_or(|name| window_text(*w, false).to_lowercase().contains(&name.to_lowercase())))
+        .collect()
+}
+
+fn windows_named(name: &str) -> Vec<HWND> {
+    top_level_windows()
+        .into_iter()
+        .filter(|w| closable(*w))
+        .filter(|w| {
+            let image = process_image(window_process(*w)).unwrap_or_default();
+            let shell = image.eq_ignore_ascii_case("explorer.exe");
+            !shell && (image_is(&image, name) || title_is(&window_text(*w, false), name))
+        })
+        .collect()
 }
 
 fn windows_with_id(id: &str) -> Vec<HWND> {
@@ -450,16 +530,29 @@ fn windows_of(image: &str) -> Vec<HWND> {
 pub fn close(app: &App) -> Result<Closed> {
     ensure!(!guard::current().app(app), "{} is on your list of apps I may not touch", app.id);
     let _com = ComScope::enter()?;
-    let windows = match (app.process, &app.launch) {
-        (Some(image), _) => {
-            if image.eq_ignore_ascii_case("explorer.exe") {
-                bail!("File Explorer also runs the taskbar, so I will not close it");
+    let folders = app.process.is_some_and(|image| image.eq_ignore_ascii_case("explorer.exe"));
+    let mut windows = match (app.process, &app.launch) {
+        (Some(_), _) if folders => folder_windows(None),
+        (Some(image), _) => windows_of(image),
+        (None, Launch::HomeFolder(_)) => folder_windows(Some(&app.id)),
+        (None, Launch::Url(_)) => bail!("{} opens as a page in the browser; close that tab or the browser", app.id),
+        (None, Launch::AppId(id)) if !id.trim().is_empty() => {
+            let link = shortcut(id);
+            let web = link.as_ref().is_some_and(|(target, arguments)| is_web_app(target, arguments));
+            let mut found = windows_with_id(id);
+            if found.is_empty()
+                && !web
+                && let Some(image) = own_image(id, link.as_ref().map(|(target, _)| target.as_path()))
+            {
+                found = windows_of(&image);
             }
-            windows_of(image)
+            found
         }
-        (None, Launch::AppId(id)) if web_app(id).is_some() => windows_with_id(id),
-        _ => bail!("I cannot close {}", app.id),
+        _ => Vec::new(),
     };
+    if windows.is_empty() && !folders && !matches!(app.launch, Launch::HomeFolder(_)) {
+        windows = windows_named(&app.id);
+    }
     if windows.is_empty() {
         return Ok(Closed::NotRunning);
     }
@@ -928,6 +1021,18 @@ impl StatusReader {
     }
 }
 
+pub fn battery() -> (Option<u8>, bool) {
+    let mut supply = SYSTEM_POWER_STATUS::default();
+    match unsafe { GetSystemPowerStatus(&mut supply) } {
+        Ok(()) => battery_state(supply.BatteryFlag, supply.BatteryLifePercent),
+        Err(_) => (None, false),
+    }
+}
+
+pub fn downloads_folder() -> Option<PathBuf> {
+    known_folder(&FOLDERID_Downloads).ok()
+}
+
 pub fn plugged_in() -> bool {
     const ON_BATTERY: u8 = 0;
     let mut supply = SYSTEM_POWER_STATUS::default();
@@ -1051,9 +1156,49 @@ mod tests {
 
     #[test]
     fn closing_is_limited_to_named_processes() {
-        assert!(close(&app(Launch::Shell("explorer"), Some("Explorer.EXE"))).is_err());
-        assert!(close(&app(Launch::Shell("x"), None)).is_err());
+        let named = |id: &str, launch: Launch| App { id: id.into(), launch, process: None };
+        assert!(close(&named("youtube", Launch::Url("https://www.youtube.com"))).is_err());
+        assert_eq!(close(&named("jarvis no such app 7f3a", Launch::AppId(String::new()))).unwrap(), Closed::NotRunning);
+        assert_eq!(
+            close(&named("jarvis no such app 7f3a", Launch::AppId("C:\\Tools\\jarvis-no-such-7f3a.exe".into()))).unwrap(),
+            Closed::NotRunning
+        );
         assert_eq!(close(&app(Launch::Shell("x"), Some("jarvis-no-such-7f3a.exe"))).unwrap(), Closed::NotRunning);
+    }
+
+    #[test]
+    #[ignore = "opens and closes Character Map on this PC"]
+    fn a_program_nova_does_not_know_is_closed_by_name_or_title() {
+        for name in ["charmap", "Character Map"] {
+            let _com = ComScope::enter().unwrap();
+            assert!(windows_named(name).is_empty(), "Character Map is already open; close it first");
+            let mut child = Command::new("charmap.exe").spawn().unwrap();
+            let opened = Instant::now();
+            while windows_named(name).is_empty() && opened.elapsed() < Duration::from_secs(10) {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            assert_eq!(close(&App::running(name)).unwrap(), Closed::Closed);
+            assert!(windows_named(name).is_empty());
+            let _ = child.wait();
+        }
+        assert_eq!(close(&App::running("Character Map")).unwrap(), Closed::NotRunning);
+    }
+
+    #[test]
+    fn any_program_is_found_by_its_own_name_and_shared_hosts_are_left_alone() {
+        assert_eq!(own_image("x", Some(Path::new("C:\\Program Files\\Steam\\steam.exe"))), Some("steam.exe".into()));
+        assert_eq!(own_image("{6D809377-6AF0-444B-8957-A3773F02200E}\\OBS\\obs64.exe", None), Some("obs64.exe".into()));
+        assert_eq!(own_image("x", Some(Path::new("C:\\Windows\\explorer.exe"))), None);
+        assert_eq!(own_image("x", Some(Path::new("C:\\Program Files\\Google\\Chrome\\Application\\chrome_proxy.exe"))), None);
+        assert_eq!(own_image("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", None), None);
+        assert!(image_is("obs64.exe", "OBS") && image_is("Steam.exe", "steam") && image_is("Code.exe", "code"));
+        assert!(!image_is("chrome.exe", "ch") && !image_is("steamwebhelper.exe", "steam") && !image_is("notepad++.exe", "note"));
+        assert!(title_is("notes.txt - Notepad", "notepad") && title_is("Calculator", "calculator") && title_is("Inbox | Slack", "slack"));
+        assert!(
+            !title_is("Steam Store - Google Chrome", "steam")
+                && !title_is("How to close Notepad - Search", "notepad")
+                && !title_is("x", "")
+        );
     }
 
     #[test]

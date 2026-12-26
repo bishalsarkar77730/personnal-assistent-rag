@@ -125,6 +125,47 @@
               <div class="row"><span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></span><div class="row-text"><p class="label">Stored in</p><p class="note path" id="knowledge-folder"></p></div><div class="actions"><button type="button" class="outline" id="knowledge-storage">Change</button></div></div>
             </div>
           </section>
+          <section class="group" aria-labelledby="learned-title">
+            <header class="group-head"><h3 id="learned-title">What Nova has learned</h3></header>
+            <p class="group-note">Nova keeps what you teach it and what it works out, so it asks the AI less over time. Remove anything that is wrong.</p>
+            <div class="card">
+              <div class="row"><span class="row-icon"><svg class="icon" aria-hidden="true"><use href="#i-knowledge"/></svg></span><div class="row-text"><p class="label" id="usage-today"></p><p class="note" id="usage-total"></p></div></div>
+            </div>
+            <p class="problem" id="learned-problem" role="alert" hidden></p>
+          </section>
+          <section class="group" aria-labelledby="taught-title">
+            <header class="group-head"><h3 id="taught-title">What you taught it</h3></header>
+            <p class="group-note">Facts, preferences and corrections. Nova follows these every time.</p>
+            <div class="card">
+              <ul class="rows-of" id="learned-memories" aria-labelledby="taught-title" hidden></ul>
+              <div class="row" id="learned-memories-none"><div class="row-text"><p class="note">Nothing yet. Say something like &ldquo;always use the app for music&rdquo; and it stays.</p></div></div>
+            </div>
+          </section>
+          <section class="group" aria-labelledby="shortcuts-title">
+            <header class="group-head"><h3 id="shortcuts-title">Phrases it knows by heart</h3></header>
+            <p class="group-note">What the AI worked out for a phrase of yours. After the second time, Nova does it at once without the AI.</p>
+            <div class="card">
+              <ul class="rows-of" id="learned-shortcuts" aria-labelledby="shortcuts-title" hidden></ul>
+              <div class="row" id="learned-shortcuts-none"><div class="row-text"><p class="note">Nothing yet.</p></div></div>
+            </div>
+          </section>
+          <section class="group" aria-labelledby="tasks-title">
+            <header class="group-head"><h3 id="tasks-title">Screen tasks it can repeat</h3></header>
+            <p class="group-note">Work it finished on the screen once. Asked the same way again, it repeats the steps without sending the screen to the AI, and checks every step on the PC.</p>
+            <div class="card">
+              <ul class="rows-of" id="learned-tasks" aria-labelledby="tasks-title" hidden></ul>
+              <div class="row" id="learned-tasks-none"><div class="row-text"><p class="note">Nothing yet.</p></div></div>
+            </div>
+          </section>
+          <section class="group" aria-labelledby="routines-title">
+            <header class="group-head"><h3 id="routines-title">Routines</h3></header>
+            <p class="group-note">One phrase for several commands. You can also teach one by voice: &ldquo;jab main work mode bolun to chrome kholo aur volume 30 karo&rdquo;.</p>
+            <div class="card">
+              <ul class="rows-of" id="learned-routines" aria-labelledby="routines-title" hidden></ul>
+              <div class="row" id="learned-routines-none"><div class="row-text"><p class="note">No routines yet.</p></div></div>
+              <div class="row stack"><div class="line-form"><input id="routine-name" type="text" maxlength="60" aria-label="What you will say" placeholder="What you will say, e.g. work mode" autocomplete="off" spellcheck="false"></div><div class="line-form"><input id="routine-steps" type="text" maxlength="600" aria-label="Commands, separated by commas" placeholder="Commands, separated by commas: open chrome, volume 30" autocomplete="off" spellcheck="false"><button type="button" class="outline" id="routine-add">Save</button></div></div>
+            </div>
+          </section>
           <section class="group" aria-labelledby="search-title">
             <header class="group-head"><h3 id="search-title">Search by meaning</h3></header>
             <p class="group-note">Finds the right passage even when your words differ from the file&rsquo;s, in Hindi or English. Without it, Nova matches exact words only.</p>
@@ -161,6 +202,7 @@
                 <div class="row field"><div class="row-text"><label for="start_with_windows">Start when Windows starts</label><p class="note" id="start-note">Nova waits in the tray, ready for your voice or the shortcut.</p></div><input class="switch" id="start_with_windows" name="start_with_windows" type="checkbox" role="switch" aria-describedby="start-note"></div>
                 <div class="row field paired"><div class="row-text"><label for="hotkey_enabled">Keyboard shortcut</label><p class="note" id="hotkey-note">Opens Nova from any app.</p></div><kbd id="hotkey-name" hidden></kbd><input class="switch" id="hotkey_enabled" name="hotkey_enabled" type="checkbox" role="switch" aria-describedby="hotkey-note"></div>
                 <div class="row field"><div class="row-text"><label for="pause_while_gaming">Pause while a game is full screen</label><p class="note" id="pause-note">Listening and background work stop until you leave the game.</p></div><input class="switch" id="pause_while_gaming" name="pause_while_gaming" type="checkbox" role="switch" aria-describedby="pause-note"></div>
+                <div class="row field"><div class="row-text"><label for="notices">Tell me when something needs me</label><p class="note" id="notices-note">Nova speaks up when the battery runs low or a download finishes. Never during a game.</p></div><input class="switch" id="notices" name="notices" type="checkbox" role="switch" aria-describedby="notices-note"></div>
               </div>
             </section>
             <section class="group" aria-labelledby="weather-title">
@@ -217,6 +259,9 @@
                 <div class="row field"><div class="row-text"><label for="voice_input">Listen for &ldquo;Hey Nova&rdquo;</label><p class="note" id="voice_input-note"></p></div><input class="switch" id="voice_input" name="voice_input" type="checkbox" role="switch" aria-describedby="voice_input-note"></div>
                 <div class="row field"><div class="row-text"><label for="speech_model">Speech recognition</label><p class="note" id="speech-note"></p></div><select class="wide" id="speech_model" name="speech_model" aria-describedby="speech-note"><option value="large">Best, uses the graphics card</option><option value="small">Good, slower</option><option value="base">Basic, smallest download</option></select></div>
                 <div class="row bundle" id="voice-bundle"></div>
+                <div class="row field"><div class="row-text"><label for="only_my_voice">Only listen to my voice</label><p class="note" id="only_my_voice-note">Nova ignores spoken commands from other people. Typed commands and your phone are not affected.</p></div><input class="switch" id="only_my_voice" name="only_my_voice" type="checkbox" role="switch" aria-describedby="only_my_voice-note"></div>
+                <div class="row bundle" id="owner-voice"><div class="row-text"><p class="label">Your voice</p><p class="note" id="owner-note" aria-live="polite"></p><progress id="owner-progress" max="3" value="0" aria-label="Sentences heard" hidden></progress><p class="problem" id="owner-problem" role="alert" hidden></p></div><div class="actions"><button type="button" class="outline" id="owner-teach">Teach Nova my voice</button><button type="button" class="outline" id="owner-forget" hidden>Forget my voice</button></div></div>
+                <div class="row bundle" id="owner-bundle"></div>
               </div>
             </section>
             <section class="group" aria-labelledby="speaking-title">

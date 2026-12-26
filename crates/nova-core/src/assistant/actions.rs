@@ -184,20 +184,7 @@ impl Inner {
                     .map_err(|e| anyhow!(tell!("{name} नहीं खुला: {e:#}", "{name} nahi khula: {e:#}", "{name} did not open: {e:#}")))?;
                 tell!("सर, {opened} खोल दिया।", "Sir, {opened} khol diya.", "Sir, {opened} is open.").into()
             }
-            Intent::Close(app) => {
-                let app = self.real_app(app);
-                let rule = self.settings.read().guardrails.close;
-                match rule {
-                    Rule::Block => blocked().into(),
-                    Rule::Ask if app.process.is_some() || matches!(app.launch, Launch::AppId(_)) => {
-                        let text = close_text(&app);
-                        *self.pending.lock() = Some(Pending { ask: Ask::Close(app), asked: Instant::now() });
-                        self.emit(Event::Confirm { confirm: Some(ConfirmView { text: text.clone() }) });
-                        text.into()
-                    }
-                    _ => self.close_app(app).await?,
-                }
-            }
+            Intent::Close(app) => self.want_closed(app).await?,
             Intent::UnknownTarget { name } => {
                 let q = FileQuery { words: name.clone(), kind: None, newest: false };
                 let hits = self.find_files(q).await?;
@@ -336,6 +323,16 @@ impl Inner {
                 )
                 .into()
             }
+            Intent::Teach { name, steps } => {
+                let routine = self.keep_routine(&name, &steps)?;
+                let (name, list) = (routine.name, routine.steps.join("; "));
+                tell!(
+                    "सर, सीख लिया। अब \"{name}\" बोलने पर यह करूँगा: {list}",
+                    "Sir, seekh liya. Ab \"{name}\" bolne par yeh hoga: {list}",
+                    "Sir, learned. When you say \"{name}\" I will do this: {list}"
+                )
+                .into()
+            }
             Intent::Forget(about) => {
                 let words = about.clone();
                 let gone = self.blocking(move |i| i.knowledge.lock().forget(&words)).await?;
@@ -433,17 +430,23 @@ impl Inner {
         .into())
     }
 
+    pub(super) async fn want_closed(self: &Arc<Self>, app: App) -> Result<Answer> {
+        let app = self.real_app(app);
+        let rule = self.settings.read().guardrails.close;
+        Ok(match rule {
+            Rule::Block => blocked().into(),
+            Rule::Ask => {
+                let text = close_text(&app);
+                *self.pending.lock() = Some(Pending { ask: Ask::Close(app), asked: Instant::now() });
+                self.emit(Event::Confirm { confirm: Some(ConfirmView { text: text.clone() }) });
+                text.into()
+            }
+            _ => self.close_app(app).await?,
+        })
+    }
+
     async fn close_app(self: &Arc<Self>, app: App) -> Result<Answer> {
         let name = app.id.clone();
-        if app.process.is_none() {
-            return Ok(tell!(
-                "सर, {name} को मैं बंद नहीं कर {}, आप खुद बंद कर दीजिए।",
-                "Sir, {name} ko main band nahi kar {}, aap khud band kar dijiye.",
-                "Sir, I cannot close {name}{}, please close it yourself.",
-                can()
-            )
-            .into());
-        }
         Ok(match self.blocking(move |_| system::close(&app)).await? {
             Closed::Closed => tell!("सर, {name} बंद कर दिया।", "Sir, {name} band kar diya.", "Sir, {name} is closed."),
             Closed::NotRunning => tell!("सर, {name} खुला ही नहीं था।", "Sir, {name} khula hi nahi tha.", "Sir, {name} was not open."),

@@ -52,6 +52,7 @@ pub enum Intent {
     Remember(String),
     Recall,
     Forget(String),
+    Teach { name: String, steps: Vec<String> },
     FindFile(FileQuery),
     OpenFile(FileQuery),
     ReadFile(FileQuery),
@@ -175,7 +176,8 @@ pub fn parse(text: &str, apps: &AppIndex) -> Intent {
     }
     let negated = is_negated(text, ts);
 
-    let found = memory(text, ts)
+    let found = teach(text, ts)
+        .or_else(|| memory(text, ts))
         .or_else(|| forget(text, ts))
         .or_else(|| lesson(text, ts))
         .or_else(|| files_query::open_result(text, ts))
@@ -219,6 +221,45 @@ fn trim_aux(mut ts: &[Token]) -> &[Token] {
         ts = rest;
     }
     ts
+}
+
+fn teach(text: &str, ts: &[Token]) -> Option<Intent> {
+    let ends_clause = |t: &Token| text[t.end..].trim_start().starts_with([',', ':', ';']);
+    let (name, rest) = if is!(ts.first(), "when whenever") && is!(ts.get(1), "i") && is!(ts.get(2), "say tell") {
+        let body = &ts[3..];
+        let cut_at = body.iter().position(|t| ends_clause(t) || is!(Some(t), "then"))?;
+        let then = is!(body.get(cut_at), "then");
+        (&body[..if then { cut_at } else { cut_at + 1 }], &body[cut_at + 1..])
+    } else if is!(ts.first(), "jab") && is!(ts.get(1), "main mai me mein hum") {
+        let body = &ts[2..];
+        let said = body.iter().position(|t| is!(Some(t), "bolun bolu boloon bolunga kahun kahu kahoon kahunga bolen kahen"))?;
+        let after = if is!(body.get(said + 1), "to toh tab tho") { said + 2 } else { said + 1 };
+        (&body[..said], body.get(after..)?)
+    } else {
+        return None;
+    };
+    let rest = if is!(rest.first(), "then you please") { &rest[1..] } else { rest };
+    if name.is_empty() || rest.is_empty() {
+        return None;
+    }
+    let mut steps = Vec::new();
+    let mut from = 0;
+    for (index, token) in rest.iter().enumerate() {
+        let joins = is!(Some(token), "and aur then phir fir");
+        if joins {
+            if index > from {
+                steps.push(cut(text, &rest[from..index]).to_string());
+            }
+            from = index + 1;
+        } else if ends_clause(token) {
+            steps.push(cut(text, &rest[from..=index]).to_string());
+            from = index + 1;
+        }
+    }
+    if from < rest.len() {
+        steps.push(cut(text, &rest[from..]).to_string());
+    }
+    (!steps.is_empty()).then(|| Intent::Teach { name: cut(text, name).to_string(), steps })
 }
 
 fn forget(text: &str, ts: &[Token]) -> Option<Intent> {
@@ -433,6 +474,14 @@ fn open_close(text: &str, ts: &[Token], apps: &AppIndex) -> Option<Intent> {
         return Some(if closing { Intent::Close(app) } else { Intent::Open(app) });
     }
     let explicit = has(&OPEN_STRONG, verb) || closing && leading;
+    let named = !target.is_empty() && target.len() <= 3 && target.iter().any(|t| t.key.chars().count() >= 3);
+    if closing
+        && leading
+        && named
+        && !target.iter().any(|t| is!(Some(t), "it this that everything all sab kuch yeh ye isko isse usko use window tab a an the"))
+    {
+        return Some(Intent::Close(App::running(cut(text, target))));
+    }
     let article = is!(target.first(), "a an to up source") || target.iter().any(|t| is!(Some(t), "kya"));
     (explicit && !target.is_empty() && target.len() <= 3 && !article).then(|| Intent::UnknownTarget { name: cut(text, target).to_string() })
 }

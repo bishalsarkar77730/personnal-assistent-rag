@@ -19,6 +19,7 @@ use crate::lang::{self, pick};
 use crate::llm::{Backend, Delta, LlmError, Message, Role};
 use crate::nlu::text::tokenize;
 use crate::nlu::{Intent, parse};
+use crate::pilot::Job;
 use crate::prompt;
 use crate::tell;
 use crate::web::Hit;
@@ -68,7 +69,13 @@ impl Inner {
             return;
         }
         let mut cancelled = this.turn_id.subscribe();
+        let routine = if intent == Intent::Chat { this.routines.lock().recall(&text) } else { None };
         let work = async {
+            if let Some(routine) = routine {
+                let text = this.run_routine(routine).await;
+                this.push(Speaker::Assistant, text.clone(), Some(Source::Device), Vec::new(), false);
+                return Said::Say(text);
+            }
             match this.act(intent).await {
                 Ok(Outcome::Done(answer)) => {
                     this.push(Speaker::Assistant, answer.text.clone(), Some(Source::Device), answer.files, false);
@@ -81,7 +88,10 @@ impl Inner {
                 }
                 Ok(Outcome::Chat) => match this.from_habit(mine, &text).await {
                     Some(said) => said,
-                    None => this.converse(mine, &text, None).await,
+                    None => match this.from_route(mine, &text).await {
+                        Some(said) => said,
+                        None => this.converse(mine, &text, None).await,
+                    },
                 },
                 Err(e) => {
                     let text = tell!("सर, यह नहीं हो पाया: {e:#}", "Sir, yeh nahi ho paya: {e:#}", "Sir, that did not work: {e:#}");
@@ -94,9 +104,11 @@ impl Inner {
             spoken = work => spoken,
             _ = cancelled.wait_for(|id| *id != mine) => {
                 this.close_streams();
+                this.tally();
                 return;
             }
         };
+        this.tally();
         match spoken {
             Said::Say(text) => {
                 this.set_state(State::Idle);
@@ -113,11 +125,31 @@ impl Inner {
     }
 
     pub(super) fn drop_habit(&self) {
-        if let Some(said) = self.earlier_habit.lock().take()
-            && self.habits.lock().unlearn(&said)
-        {
-            tracing::info!("a habit was dropped after a correction");
+        if let Some(said) = self.earlier_habit.lock().take() {
+            let habit = self.habits.lock().unlearn(&said);
+            let route = self.routes.lock().unlearn(&said);
+            if habit || route {
+                tracing::info!(habit, route, "something learned was dropped after a correction");
+            }
         }
+    }
+
+    async fn from_route(self: &Arc<Self>, turn: u64, text: &str) -> Option<Said> {
+        if !self.settings.read().screen_control {
+            return None;
+        }
+        let route = self.routes.lock().recall(text)?;
+        let job = Job {
+            task: route.task.clone(),
+            guide: false,
+            rules: self.settings.read().guardrails.clone(),
+            route: Some(route),
+            hint: Vec::new(),
+        };
+        let reply = self.use_screen(turn, job, text).await;
+        self.by_learning.store(true, Ordering::SeqCst);
+        self.push(Speaker::Assistant, reply.clone(), Some(Source::Device), Vec::new(), false);
+        Some(Said::Say(reply))
     }
 
     async fn from_habit(self: &Arc<Self>, turn: u64, text: &str) -> Option<Said> {
@@ -129,6 +161,7 @@ impl Inner {
             return None;
         }
         tracing::info!(tool = %habit.tool, "done from a habit, without the AI");
+        self.by_learning.store(true, Ordering::SeqCst);
         *self.last_habit.lock() = Some(text.to_string());
         let word = |key: &str| habit.args[key].as_str().unwrap_or_default().to_string();
         let reply = match habit.tool.as_str() {
@@ -270,8 +303,9 @@ impl Inner {
         let started = Instant::now();
         let result = tokio::select! {
             result = talk => result,
-            job = tools.screen_job() => {
-                let text = self.use_screen(turn, job).await;
+            mut job = tools.screen_job() => {
+                job.hint = self.routes.lock().alike(text).map(|route| route.lines()).unwrap_or_default();
+                let text = self.use_screen(turn, job, text).await;
                 self.close_screen_result(id, &text);
                 return Said::Say(text);
             }
