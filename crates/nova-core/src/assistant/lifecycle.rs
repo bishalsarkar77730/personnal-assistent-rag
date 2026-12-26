@@ -12,12 +12,14 @@ use crate::events::{Event, State, SystemView, TrainingView};
 use crate::nlu::apps::AppIndex;
 use crate::nlu::is_murmur;
 use crate::router::Router;
+use crate::voice::echo::echoes;
 use crate::voice::input::{Control, VoiceEvent};
 use crate::voice::repair::repair;
 use crate::voice::speaker::{self, Output};
 use crate::{gaming, system};
 
 const TICK: Duration = Duration::from_secs(3);
+const OWN_WORDS_LINGER: Duration = Duration::from_secs(60);
 const EMBEDDER_IDLE: Duration = Duration::from_secs(120);
 const VOICE_IDLE: Duration = Duration::from_secs(300);
 
@@ -171,6 +173,16 @@ impl Inner {
                 }
             }
             VoiceEvent::Command(heard) => {
+                let own = this.last_reply().is_some_and(|(said, at)| {
+                    chrono::Local::now().timestamp_millis() - at < OWN_WORDS_LINGER.as_millis() as i64 && echoes(&said, &heard)
+                });
+                if own {
+                    tracing::info!("heard its own words, ignored");
+                    if *this.state.lock() == State::Listening {
+                        this.set_state(State::Idle);
+                    }
+                    return;
+                }
                 let text = repair(&heard, &this.apps.read());
                 if this.pending.lock().is_none() && is_murmur(&text) {
                     if *this.state.lock() == State::Listening {

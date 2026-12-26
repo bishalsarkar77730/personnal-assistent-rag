@@ -179,6 +179,9 @@ pub enum Event {
     Phones {
         phones: PhonesView,
     },
+    Watched {
+        phone: Option<String>,
+    },
     Confirm {
         confirm: Option<ConfirmView>,
     },

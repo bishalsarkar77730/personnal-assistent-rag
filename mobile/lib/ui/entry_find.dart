@@ -50,7 +50,7 @@ class _FindContentState extends State<FindContent> {
       children: [
         const Brand(),
         if (farewell != null) ...[_Farewell(farewell), const SizedBox(height: Gap.xl)],
-        Semantics(header: true, child: const Text('Choose your PC', style: Type.greeting)),
+        Semantics(header: true, child: Text(nova.adding ? 'Add another PC' : 'Choose your PC', style: Type.greeting)),
         const SizedBox(height: Gap.s),
         const Text('On the PC, open Nova, go to Settings, then Phone, and choose “Add a phone”.', style: Type.soft),
         const SizedBox(height: 20),
@@ -82,6 +82,7 @@ class _FindContentState extends State<FindContent> {
           )
         else
           _AddressField(controller: _typed, problem: _problem, onSubmit: _connect),
+        if (nova.adding) ...[const SizedBox(height: Gap.l), SecondaryButton('Back to my PCs', onPressed: nova.stopAdding)],
       ],
     );
   }
@@ -169,7 +170,7 @@ class _NoneFound extends StatelessWidget {
   final Nova nova;
 
   static const _checks = [
-    (Glyph.wifi, 'Same Wi-Fi', 'Mobile data, a guest network or a VPN on the phone will not work.'),
+    (Glyph.wifi, 'Same Wi-Fi', 'Away from it, use Tailscale on both and enter the PC’s Tailscale address, which starts with 100.'),
     (Glyph.desktop, 'Nova is open on the PC', 'Phone access must be switched on in its settings.'),
     (
       Glyph.link,
@@ -245,7 +246,7 @@ class _AddressField extends StatelessWidget {
     final trouble = switch (problem) {
       null => null,
       AddressProblem.unreadable => 'That is not an address. It looks like 192.168.1.5',
-      AddressProblem.outside => 'That address is outside your home network. Nova only connects to a PC near you.',
+      AddressProblem.outside => 'That is a public address. Use the PC’s address in your network or its Tailscale address.',
     };
     OutlineInputBorder edge(Color color, double width) => OutlineInputBorder(
       borderRadius: Round.card,
@@ -257,7 +258,7 @@ class _AddressField extends StatelessWidget {
         const SizedBox(height: Gap.s),
         const Text('Address of the PC', style: Type.label),
         const SizedBox(height: 2),
-        const Text('Nova on the PC shows it in Settings, under Phone.', style: Type.soft),
+        const Text('Nova on the PC shows it in Settings, under Phone. A Tailscale address works from anywhere.', style: Type.soft),
         const SizedBox(height: 10),
         Semantics(
           label: 'Address of the PC',

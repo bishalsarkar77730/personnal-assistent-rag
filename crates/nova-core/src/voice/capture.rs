@@ -1,5 +1,7 @@
+use super::human::HumanEar;
+
 pub const RATE: usize = 16_000;
-const FRAME: usize = RATE / 50;
+pub const FRAME: usize = RATE / 50;
 
 pub struct Resampler {
     step: f64,
@@ -38,6 +40,7 @@ impl Resampler {
 }
 
 pub struct Segmenter {
+    ear: Option<HumanEar>,
     pending: Vec<f32>,
     pre_roll: Vec<f32>,
     speech: Vec<f32>,
@@ -46,6 +49,7 @@ pub struct Segmenter {
     voiced: u32,
     silent: u32,
     active: bool,
+    peak: f32,
 }
 
 const PRE_ROLL: usize = 15 * FRAME;
@@ -53,14 +57,34 @@ const END_SILENCE: u32 = 35;
 const MIN_VOICED: u32 = 10;
 const MAX_LEN: usize = 12 * RATE;
 const MIN_LEVEL: f32 = 0.004;
+const PERSON: f32 = 0.5;
+const STILL_A_PERSON: f32 = 0.4;
+const TRAILING_OFF: f32 = 0.2;
+const FAINT: f32 = 0.002;
+const FAINTEST: f32 = 0.0008;
 
 impl Default for Segmenter {
     fn default() -> Self {
-        Self { pending: Vec::new(), pre_roll: Vec::new(), speech: Vec::new(), noise: 0.003, run: 0, voiced: 0, silent: 0, active: false }
+        Self {
+            ear: None,
+            pending: Vec::new(),
+            pre_roll: Vec::new(),
+            speech: Vec::new(),
+            noise: 0.003,
+            run: 0,
+            voiced: 0,
+            silent: 0,
+            active: false,
+            peak: 0.0,
+        }
     }
 }
 
 impl Segmenter {
+    pub fn for_people() -> Self {
+        Self { ear: Some(HumanEar::default()), ..Self::default() }
+    }
+
     pub fn push(&mut self, samples: &[f32]) -> Vec<Vec<f32>> {
         self.pending.extend_from_slice(samples);
         let mut done = Vec::new();
@@ -75,13 +99,23 @@ impl Segmenter {
     }
 
     pub fn reset(&mut self) {
-        let noise = self.noise;
-        *self = Self { noise, ..Self::default() };
+        *self = Self { noise: self.noise, ear: self.ear.take(), ..Self::default() };
     }
 
     fn frame(&mut self, f: &[f32]) -> Option<Vec<f32>> {
         let rms = (f.iter().map(|s| s * s).sum::<f32>() / f.len() as f32).sqrt();
-        let loud = rms > (self.noise * 3.0).max(MIN_LEVEL);
+        let loud = match &mut self.ear {
+            None => rms > (self.noise * 3.0).max(MIN_LEVEL),
+            Some(ear) => {
+                let voice = ear.voice(f);
+                if self.active {
+                    self.peak = self.peak.max(rms);
+                    voice >= STILL_A_PERSON && rms > (self.noise * 2.0).max(self.peak * TRAILING_OFF).max(FAINTEST)
+                } else {
+                    voice >= PERSON && rms > (self.noise * 2.0).max(FAINT)
+                }
+            }
+        };
         let rate = if rms < self.noise {
             0.2
         } else if loud {
@@ -98,6 +132,7 @@ impl Segmenter {
             self.run = if loud { self.run + 1 } else { 0 };
             if self.run >= 3 {
                 self.active = true;
+                self.peak = rms;
                 self.voiced = self.run;
                 self.silent = 0;
                 self.speech = std::mem::take(&mut self.pre_roll);

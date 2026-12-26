@@ -1,6 +1,9 @@
 pub mod capture;
+pub mod echo;
+
 pub mod figures;
 pub mod gate;
+pub mod human;
 pub mod input;
 pub mod local;
 pub mod repair;

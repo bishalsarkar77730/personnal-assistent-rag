@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 use std::time::Instant;
 
+use nova_core::lang::in_english_letters;
 use nova_core::nlu::{FileKind, FileQuery, Intent, PowerAction, apps::AppIndex, is_murmur, parse};
 
 fn file(q: &FileQuery) -> String {
@@ -105,6 +106,16 @@ fn extra_dev_set() {
 #[test]
 fn extra_holdout_set() {
     assert!(score("extra holdout", include_str!("fixtures/intents_extra_holdout.tsv"), label) >= 0.85);
+}
+
+#[test]
+fn english_written_in_hindi_letters_is_carried_out() {
+    let latin: Vec<String> = include_str!("fixtures/intents_english_in_hindi_letters.tsv")
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(text, wanted)| format!("{}\t{wanted}", in_english_letters(text).unwrap_or_else(|| text.to_string())))
+        .collect();
+    assert!(score("english in hindi letters", &latin.join("\n"), label) >= 0.95);
 }
 
 struct Random(u64);

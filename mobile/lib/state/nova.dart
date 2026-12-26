@@ -15,9 +15,10 @@ import '../link/pairing.dart';
 import '../link/wire.dart';
 import '../platform/phone.dart';
 import '../platform/store.dart';
+import 'remote.dart';
 import 'words.dart';
 
-enum Stage { starting, networkAccess, finding, pairing, talking }
+enum Stage { starting, networkAccess, choosing, finding, pairing, talking }
 
 enum Hearing { off, starting, listening, finishing }
 
@@ -49,6 +50,8 @@ class Nova extends ChangeNotifier {
   final Store store;
   final PcFinder finder;
   final Dial dial;
+  late final remote = RemoteScreen(send: (message) => _link?.send(message) ?? false);
+  bool? screenView;
 
   Stage stage = Stage.starting;
   Access networkAccess = Access.granted;
@@ -66,6 +69,8 @@ class Nova extends ChangeNotifier {
     });
   }
 
+  List<PairedPc> pcs = const [];
+  final presence = <String, bool>{};
   List<FoundPc> found = const [];
   bool lookedLong = false;
 
@@ -78,7 +83,10 @@ class Nova extends ChangeNotifier {
   final outcomes = <PcAction, Outcome>{};
 
   SpeechLanguage language = SpeechLanguage.both;
-  bool readAloud = false;
+  bool readAloud = true;
+  bool _askedElsewhere = false;
+  String? _asked;
+  bool _roomTaken = false;
   bool voiceSpeaking = false;
   VoiceGender voiceGender = VoiceGender.male;
   int _reading = 0;
@@ -120,6 +128,11 @@ class Nova extends ChangeNotifier {
   Timer? _searchAgain;
   Timer? _searchLong;
   Timer? _goodnight;
+  StreamSubscription<FoundPc>? _roll;
+  Timer? _rollAgain;
+  bool _rolling = false;
+  bool _adding = false;
+  bool _network = true;
   final _lineTimers = <int, Timer>{};
   final _outcomeTimers = <PcAction, Timer>{};
   final _subscriptions = <StreamSubscription<Object?>>[];
@@ -129,6 +142,8 @@ class Nova extends ChangeNotifier {
 
   PairedPc? get pc => _link?.pc;
   bool get online => status == LinkStatus.online;
+  bool get adding => pcs.isNotEmpty;
+  bool get onTheRoad => _link?.onTheRoad ?? false;
 
   Future<void> begin() async {
     _subscriptions
@@ -146,6 +161,7 @@ class Nova extends ChangeNotifier {
       await store.forgetPc();
       farewell = const Explained('Pair this phone again', 'The saved key for your PC could not be read on this phone, so it was deleted.');
     }
+    pcs = _with(await store.pcs(), known);
     if (known != null) _link = _linkTo(known);
     _enter();
   }
@@ -153,9 +169,14 @@ class Nova extends ChangeNotifier {
   void _enter() {
     if (networkAccess != Access.granted) {
       stage = Stage.networkAccess;
+    } else if (_adding) {
+      stage = Stage.finding;
+      _look();
     } else if (_link != null) {
       stage = Stage.talking;
       if (_awake) _link?.start();
+    } else if (pcs.isNotEmpty) {
+      stage = Stage.choosing;
     } else {
       stage = Stage.finding;
       _look();
@@ -163,8 +184,123 @@ class Nova extends ChangeNotifier {
     _tell();
   }
 
+  static List<PairedPc> _with(List<PairedPc> pcs, PairedPc? pc) => [
+    for (final old in pcs)
+      if (pc == null || (old.fingerprint != pc.fingerprint && (old.id.isEmpty || old.id != pc.id))) old,
+    ?pc,
+  ]..sort(byName);
+
+  void _keep(PairedPc pc) {
+    pcs = _with(pcs, pc);
+    unawaited(store.savePcs(pcs).catchError((Object _) {}));
+    unawaited(store.savePc(pc).catchError((Object _) {}));
+  }
+
+  void _part() {
+    final link = _link;
+    remote.close();
+    link?.rest();
+    cancelListening();
+    quiet();
+    _cancelLineTimers();
+    for (final timer in _outcomeTimers.values) {
+      timer.cancel();
+    }
+    _outcomeTimers.clear();
+    outcomes.clear();
+    talk = const Conversation();
+    status = LinkStatus.connecting;
+    screenView = null;
+    answering = false;
+    notice = null;
+    farewell = null;
+  }
+
+  void switchTo(PairedPc next) {
+    if (stage == Stage.talking && pc?.fingerprint == next.fingerprint) return connectNow();
+    _part();
+    _adding = false;
+    _stopLooking();
+    _link = _linkTo(next);
+    _keep(next);
+    _enter();
+  }
+
+  void addPc() {
+    _part();
+    _adding = true;
+    _enter();
+  }
+
+  void stopAdding() {
+    _stopLooking();
+    farewell = null;
+    _adding = false;
+    _enter();
+  }
+
+  void watchPcs() {
+    if (_rolling) return;
+    _rolling = true;
+    unawaited(_callRoll());
+  }
+
+  void unwatchPcs() {
+    _rolling = false;
+    _rollAgain?.cancel();
+    unawaited(_roll?.cancel());
+    _roll = null;
+    presence.clear();
+  }
+
+  Future<void> _callRoll() async {
+    if (!_rolling || _disposed) return;
+    final busy = !_awake || status == LinkStatus.connecting && stage == Stage.talking;
+    if (busy) {
+      _rollAgain = Timer(const Duration(seconds: 1), () => unawaited(_callRoll()));
+      return;
+    }
+    try {
+      await phone.useLocal(false);
+    } on PlatformException {
+      _rolling = false;
+      return;
+    }
+    if (!_rolling || _disposed) return;
+    final here = <String>{};
+    _roll = finder
+        .search(
+          also: [
+            for (final pc in pcs) ...[pc.host, ?pc.away],
+          ],
+          lasting: const Duration(seconds: 3),
+        )
+        .listen(
+          (answer) {
+            if (!here.add(answer.id) || presence[answer.id] == true) return;
+            presence[answer.id] = true;
+            _tell();
+          },
+          onDone: () {
+            for (final pc in pcs) {
+              presence[pc.id] = here.contains(pc.id);
+            }
+            _tell();
+            if (_rolling) _rollAgain = Timer(const Duration(seconds: 6), () => unawaited(_callRoll()));
+          },
+        );
+  }
+
   void _tell() {
+    _shareTheRoom();
     if (!_disposed) notifyListeners();
+  }
+
+  void _shareTheRoom() {
+    final busy = hearing != Hearing.off || voiceSpeaking;
+    if (busy == _roomTaken) return;
+    _roomTaken = busy;
+    _link?.send(Outgoing.rest(busy ? const Duration(minutes: 1) : const Duration(milliseconds: 1500)));
   }
 
   Future<void> askNetworkAccess() async {
@@ -202,10 +338,16 @@ class Nova extends ChangeNotifier {
       _link?.rest();
       _link?.start();
     }
+    if (online) {
+      remote.resume();
+    } else {
+      remote.awake();
+    }
     if (slept && stage == Stage.finding) _look();
   }
 
   void slept() {
+    remote.pause();
     _stopLooking();
     cancelListening();
     quiet();
@@ -239,6 +381,7 @@ class Nova extends ChangeNotifier {
     final now = <String>{};
     _search = finder.search().listen(
       (pc) {
+        if (pcs.any((old) => old.id == pc.id)) return;
         now.add(pc.id);
         final at = found.indexWhere((old) => old.id == pc.id);
         found = at < 0 ? [...found, pc] : ([...found]..[at] = pc);
@@ -264,9 +407,10 @@ class Nova extends ChangeNotifier {
   }
 
   Future<void> pairAt(Address address, {required bool portGiven}) async {
+    _stopLooking();
+    await _prepare(address);
     final search = finder.search(also: [address.host], lasting: const Duration(milliseconds: 1200));
     FoundPc? answer;
-    _stopLooking();
     pairingName = address.host;
     pairingStep = const PairingConnecting();
     stage = Stage.pairing;
@@ -330,10 +474,13 @@ class Nova extends ChangeNotifier {
     talk = const Conversation();
     final link = _linkTo(step.pc);
     _link = link;
+    _adding = false;
+    pcs = _with(pcs, step.pc);
     stage = Stage.talking;
     link.adopt(step.wire);
     _tell();
     try {
+      await store.savePcs(pcs);
       await store.savePc(step.pc);
     } on PlatformException {
       notice = const Notice('This phone could not store the key, so you will have to pair again next time.');
@@ -349,7 +496,9 @@ class Nova extends ChangeNotifier {
     beforeDial: _prepare,
     onStatus: _statusChanged,
     onFrame: _framed,
-    onMoved: (pc) => unawaited(store.savePc(pc).catchError((Object _) {})),
+    onPicture: remote.picture,
+    onMoved: _keep,
+    hasNetwork: _network,
   );
 
   Future<void> _prepare(Address address) async {
@@ -361,6 +510,7 @@ class Nova extends ChangeNotifier {
   }
 
   void _networkChanged(bool available) {
+    _network = available;
     _link?.networkChanged(available);
     if (available && stage == Stage.finding && _awake) _look();
     _tell();
@@ -369,7 +519,9 @@ class Nova extends ChangeNotifier {
   void _statusChanged(LinkStatus next) {
     final before = status;
     status = next;
+    if (next == LinkStatus.online) scheduleMicrotask(remote.connected);
     if (before == LinkStatus.online) {
+      remote.lost();
       talk = talk.disconnected();
       answering = false;
       _cancelLineTimers();
@@ -393,18 +545,23 @@ class Nova extends ChangeNotifier {
       if (hearing == Hearing.off && !voiceSpeaking) _measured(frame.level);
       return;
     }
+    if (frame is ScreenOn) return remote.shown(frame);
+    if (frame is ScreenOff) return remote.hidden(frame.why);
     _trustLevel();
     talk = talk.apply(frame);
     switch (frame) {
       case Did():
         _did(frame);
-      case Welcome(voiceGender: final gender) || SettingsChanged(voiceGender: final gender):
+      case Welcome(voiceGender: final gender, screenView: final view) || SettingsChanged(voiceGender: final gender, screenView: final view):
         voiceGender = gender;
+        screenView = view;
+        remote.allowed(view);
       case QuestionChanged():
         answering = false;
       case MessageDone(:final message):
         _readOut(message);
       case MessageAdded(:final message):
+        if (message.fromUser) _askedElsewhere = message.text != _asked;
         if (!message.streaming) _readOut(message);
       case StateChanged(:final state):
         if (state == PcState.thinking || state == PcState.searching) quiet();
@@ -415,7 +572,7 @@ class Nova extends ChangeNotifier {
   }
 
   void _readOut(ChatMessage message) {
-    if (!readAloud || message.fromUser || !_awake) return;
+    if (!readAloud || _askedElsewhere || message.fromUser || !_awake) return;
     final text = spokenText(message.text);
     if (text.isEmpty) return;
     unawaited(_readWith(text, languageOf(text), ++_reading).catchError((Object _) {}));
@@ -438,6 +595,8 @@ class Nova extends ChangeNotifier {
     final text = typed.trim();
     if (text.isEmpty || text.length > longestMessage) return false;
     quiet();
+    _asked = text;
+    _askedElsewhere = false;
     final sent = _link?.send(Outgoing.say(text)) ?? false;
     final key = talk.nextKey;
     talk = talk.wrote(text, sent: sent);
@@ -465,6 +624,7 @@ class Nova extends ChangeNotifier {
   void answer(bool yes) {
     if (answering) return;
     answering = _link?.send(Outgoing.answer(yes)) ?? false;
+    if (answering) _askedElsewhere = false;
     if (!answering) notice = const Notice('Your answer was not sent. The PC is not connected.');
     _tell();
   }
@@ -629,17 +789,15 @@ class Nova extends ChangeNotifier {
   Future<void> forget() => _leave(null);
 
   Future<void> _leave(Explained? why) async {
-    final link = _link;
+    final left = pc?.fingerprint;
+    _part();
     _link = null;
-    link?.rest();
-    cancelListening();
-    quiet();
-    _cancelLineTimers();
-    outcomes.clear();
-    talk = const Conversation();
-    status = LinkStatus.connecting;
-    notice = null;
     farewell = why;
+    pcs = [
+      for (final pc in pcs)
+        if (pc.fingerprint != left) pc,
+    ];
+    await store.savePcs(pcs);
     await store.forgetPc();
     _enter();
   }
@@ -649,7 +807,9 @@ class Nova extends ChangeNotifier {
     _disposed = true;
     _noticeOver?.cancel();
     level.dispose();
+    remote.dispose();
     _goodnight?.cancel();
+    unwatchPcs();
     _stopLooking();
     _pairing?.cancel();
     _link?.rest();

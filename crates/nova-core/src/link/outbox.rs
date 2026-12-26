@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use parking_lot::Mutex;
 use tokio::sync::Notify;
-use tokio_tungstenite::tungstenite::Utf8Bytes;
+use tokio_tungstenite::tungstenite::{Bytes, Utf8Bytes};
 
 const MAX_EVENTS: usize = 512;
 const MAX_BYTES: usize = 1024 * 1024;
@@ -18,11 +18,13 @@ pub enum End {
 pub enum Out {
     Welcome,
     Text(Utf8Bytes),
+    Frame(Bytes),
 }
 
 struct Inner {
     replies: VecDeque<Utf8Bytes>,
     events: VecDeque<Utf8Bytes>,
+    frames: VecDeque<Bytes>,
     bytes: usize,
     stale: bool,
     end: Option<End>,
@@ -36,7 +38,7 @@ pub struct Outbox {
 
 impl Outbox {
     pub fn new() -> Self {
-        let inner = Inner { replies: VecDeque::new(), events: VecDeque::new(), bytes: 0, stale: true, end: None };
+        let inner = Inner { replies: VecDeque::new(), events: VecDeque::new(), frames: VecDeque::new(), bytes: 0, stale: true, end: None };
         Self { inner: Mutex::new(inner), wake: Notify::new(), over: Notify::new() }
     }
 
@@ -70,6 +72,19 @@ impl Outbox {
         self.wake.notify_one();
     }
 
+    pub fn frame(&self, frame: Vec<u8>) {
+        let mut inner = self.inner.lock();
+        if inner.end.is_none() {
+            inner.frames.push_back(frame.into());
+            drop(inner);
+            self.wake.notify_one();
+        }
+    }
+
+    pub fn drop_frames(&self) {
+        self.inner.lock().frames.clear();
+    }
+
     pub async fn next(&self) -> Out {
         loop {
             if let Some(out) = self.take() {
@@ -88,7 +103,9 @@ impl Outbox {
         if let Some(reply) = inner.replies.pop_front() {
             return Some(Out::Text(reply));
         }
-        let text = inner.events.pop_front()?;
+        let Some(text) = inner.events.pop_front() else {
+            return inner.frames.pop_front().map(Out::Frame);
+        };
         inner.bytes -= text.len();
         Some(Out::Text(text))
     }
@@ -96,6 +113,10 @@ impl Outbox {
     pub fn end(&self, end: End) {
         self.inner.lock().end.get_or_insert(end);
         self.over.notify_one();
+    }
+
+    pub fn is_over(&self) -> bool {
+        self.inner.lock().end.is_some()
     }
 
     pub fn is_removed(&self) -> bool {

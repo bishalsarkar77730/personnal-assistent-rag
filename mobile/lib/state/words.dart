@@ -12,7 +12,7 @@ class Explained {
 Explained explainPairing(PairingFailed failed, String pc) => switch (failed.failure) {
   PairingFailure.unreachable => Explained(
     '$pc did not answer',
-    'Check that Nova is open on the PC, that phone access is on in its settings, and that both are on the same Wi-Fi. A firewall on the PC can also block the phone.',
+    'Check that Nova is open on the PC, that phone access is on in its settings, and that both are on the same Wi-Fi or both use Tailscale. A firewall on the PC can also block the phone.',
   ),
   PairingFailure.dropped => const Explained('The connection was lost', 'Stay close to the router and try again.'),
   PairingFailure.denied => explainDenial(failed.denial ?? Denial.other, pc),

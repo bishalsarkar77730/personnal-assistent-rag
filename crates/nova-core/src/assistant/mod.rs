@@ -116,6 +116,8 @@ struct Inner {
     me: Weak<Inner>,
     link: Link,
     quiet: AtomicBool,
+    followed: AtomicBool,
+    viewers: Mutex<Vec<String>>,
     talking_with: AtomicBool,
     paths: Paths,
     storage: Storage,
@@ -171,6 +173,8 @@ impl Assistant {
             link: phone::link(paths.root(), me.clone()),
             me: me.clone(),
             quiet: AtomicBool::new(false),
+            followed: AtomicBool::new(false),
+            viewers: Mutex::default(),
             talking_with: AtomicBool::new(false),
             knowledge,
             embedder: Arc::new(LazyEmbedder::new(bundles::SEARCH.dir(&paths.models()), bundles::EMBEDDER_ID)),
@@ -606,8 +610,28 @@ impl Inner {
         }
     }
 
+    fn last_reply(&self) -> Option<(String, i64)> {
+        self.messages.lock().iter().rev().find(|m| m.role == Speaker::Assistant).map(|m| (m.text.clone(), m.at))
+    }
+
+    fn rest(&self, time: Duration) {
+        self.voice.send(Control::Rest(time));
+        if *self.state.lock() == State::Speaking {
+            self.speaker.stop();
+        }
+    }
+
+    fn asked_back(&self) -> bool {
+        self.talking_with.load(Ordering::SeqCst)
+            && self.last_reply().is_some_and(|(text, _)| text.trim_end().ends_with('?'))
+            && !self.followed.swap(true, Ordering::SeqCst)
+    }
+
     fn follow_up(&self) {
-        let expected = self.talking_with.load(Ordering::SeqCst) || self.pending.lock().is_some();
+        let expected = self.pending.lock().is_some() || self.asked_back();
+        if !expected {
+            self.followed.store(false, Ordering::SeqCst);
+        }
         if expected && self.settings.read().voice_input && !self.gaming.load(Ordering::SeqCst) {
             self.voice.send(Control::FollowUp(FOLLOW_UP));
             self.set_state(State::Listening);

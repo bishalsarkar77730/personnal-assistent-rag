@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -47,6 +48,7 @@ class Bridge(private val activity: Activity, messenger: BinaryMessenger) {
             "openWifi" -> result.success(open(Intent(Settings.ACTION_WIFI_SETTINGS)))
             "openLink" -> result.success(openLink(call.argument<String>("url").orEmpty()))
             "useLocal" -> result.success(networks.useLocal(call.argument<Boolean>("wanted") == true))
+            "stayLit" -> result.success(stayLit(call.argument<Boolean>("wanted") == true).let { null })
             "broadcasts" -> result.success(networks.broadcasts())
             "deviceName" -> result.success(deviceName())
             "canListen" -> result.success(listener.available())
@@ -58,6 +60,11 @@ class Bridge(private val activity: Activity, messenger: BinaryMessenger) {
             "stopSpeaking" -> result.success(speaker.stop().let { null })
             else -> result.notImplemented()
         }
+    }
+
+    private fun stayLit(wanted: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (wanted) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
     }
 
     private fun open(intent: Intent): Boolean = runCatching { activity.startActivity(intent) }.isSuccess

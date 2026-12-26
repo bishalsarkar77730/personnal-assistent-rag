@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,11 @@ import 'look.dart';
 import 'notices.dart';
 import 'opening.dart';
 import 'parts.dart';
+import 'pcs_page.dart';
+import 'screen_page.dart';
 import 'settings_page.dart';
+
+enum _Shown { chat, settings, pcs }
 
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key, required this.nova});
@@ -30,7 +35,7 @@ class _ChatPageState extends State<ChatPage> {
   final _entry = TextEditingController();
   final _focus = FocusNode();
   final _composer = GlobalKey();
-  bool _settings = false;
+  _Shown _shown = _Shown.chat;
   bool _moved = false;
 
   @override
@@ -48,37 +53,41 @@ class _ChatPageState extends State<ChatPage> {
     _focus.requestFocus();
   }
 
-  void _show(bool settings) {
+  void _show(_Shown next) {
     _focus.unfocus();
     setState(() {
-      _settings = settings;
+      _shown = next;
       _moved = true;
     });
   }
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !_settings,
+    canPop: _shown == _Shown.chat,
     onPopInvokedWithResult: (popped, _) {
-      if (!popped) _show(false);
+      if (!popped) _show(_Shown.chat);
     },
     child: SafeArea(
       child: LayoutBuilder(
         builder: (context, size) => Arrive(
-          key: ValueKey(_settings),
+          key: ValueKey(_shown),
           animate: _moved,
           rise: 0,
-          child: _settings
-              ? Column(
-                  children: [
-                    SettingsBar(onBack: () => _show(false)),
-                    Expanded(child: SettingsPage(nova: widget.nova)),
-                  ],
-                )
-              : _chat(context, size),
+          child: switch (_shown) {
+            _Shown.chat => _chat(context, size),
+            _Shown.settings => _page('Settings', SettingsPage(nova: widget.nova)),
+            _Shown.pcs => _page('My PCs', PcsPage(nova: widget.nova, titled: false, onChosen: () => _show(_Shown.chat))),
+          },
         ),
       ),
     ),
+  );
+
+  Widget _page(String title, Widget page) => Column(
+    children: [
+      PageBar(title, onBack: () => _show(_Shown.chat)),
+      Expanded(child: page),
+    ],
   );
 
   Widget _chat(BuildContext context, BoxConstraints size) {
@@ -128,7 +137,13 @@ class _ChatPageState extends State<ChatPage> {
     final edge = EdgeInsets.symmetric(horizontal: math.max(Gap.m, side));
     return ChatLayout(
       parts: {
-        if (!cramped) ChatPart.bar: ChatBar(nova: nova, onSettings: () => _show(true)),
+        if (!cramped)
+          ChatPart.bar: ChatBar(
+            nova: nova,
+            onSettings: () => _show(_Shown.settings),
+            onPcs: () => _show(_Shown.pcs),
+            onScreen: () => unawaited(openScreen(context, nova)),
+          ),
         ChatPart.notices: Notices(nova: nova, side: side),
         if (!empty)
           ChatPart.stage: ChatStage(

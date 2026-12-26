@@ -1,8 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::nlu::text::{fold, is_devanagari};
 
@@ -46,6 +47,22 @@ tomorrow yesterday time date day weather time's what's it's i'm don't doesn't ca
 latest new first last capital country between difference meaning best good morning evening night thanks thank";
 
 const SHARED: &str = "the me to do so hi par us in on am it at bas log main hum tu band din kaha pe ka";
+
+const ENGLISH_SMALL_WORDS: &str = "हाउ=how हाऊ=how व्हाट=what वाट=what वॉट=what व्हाट्स=what's वॉट्स=what's व्हेन=when वेन=when व्हेयर=where वेयर=where व्हिच=which विच=which व्हाई=why वाई=why हू=who हूज=whose \
+इज=is आर=are वाज=was द=the दि=the एन=an डू=do डज=does दोएस=does डस=does डिड=did कैन=can कुड=could वुड=would शुड=should विल=will माय=my योर=your यू=you वी=we दे=they \
+इट=it इट्स=it's दिस=this दैट=that देयर=there ऑफ=of फ्रॉम=from विद=with विथ=with अबाउट=about एंड=and बट=but हैव=have हैज=has मी=me फॉर=for टू=to";
+
+const ENGLISH_ORDERS: &str = "ओपन=open क्लोज=close प्ले=play पॉज=pause स्टॉप=stop स्टार्ट=start टर्न=turn शो=show टेल=tell गिव=give फाइंड=find सर्च=search मेक=make राइट=write क्रिएट=create सेंड=send \
+इनक्रीज=increase इंक्रीज=increase डिक्रीज=decrease रेज=raise लोअर=lower रिड्यूस=reduce लॉक=lock टेक=take प्लीज=please सेट=set म्यूट=mute अनम्यूट=unmute रिज्यूम=resume मिनिमाइज=minimize";
+
+const ENGLISH_COMMON: &str = "ए=a इन=in ऑन=on एट=at आई=i अप=up डाउन=down टाइम=time डेट=date डे=day टुडे=today टुमॉरो=tomorrow नाउ=now वॉल्यूम=volume साउंड=sound ब्राइटनेस=brightness स्क्रीन=screen स्क्रीनशॉट=screenshot \
+पीसी=PC कंप्यूटर=computer कम्प्यूटर=computer लैपटॉप=laptop म्यूजिक=music सॉन्ग=song सॉन्ग्स=songs सांग=song नेक्स्ट=next प्रीवियस=previous लास्ट=last मच=much मेनी=many बैटरी=battery लेफ्ट=left \
+डेस्कटॉप=desktop विंडो=window विंडोज=windows फाइल=file फाइल्स=files फोल्डर=folder डाउनलोड्स=downloads वेदर=weather दिल्ली=Delhi मुंबई=Mumbai इंडिया=India वर्क=work रॉकेट=rocket इंजन=engine \
+जोक=joke न्यूज=news लेटेस्ट=latest परसेंट=percent शट=shut रीस्टार्ट=restart स्लीप=sleep ऑल=all ऐप=app कैपिटल=capital प्राइम=prime मिनिस्टर=minister";
+
+const HINDI_LETTERS: &str = "है हैं हूँ हूं हो था थी थे होगा होगी का की के को में से पर पे ने ना नहीं मत और या भी ही तो यह ये वह वो इस उस उन क्या क्यों क्यूं \
+कैसे कैसा कैसी कहाँ कहां कौन कब कितना कितनी कितने मैं मेरा मेरी मेरे मुझे तुम आप आपका आपकी हम एक कर करो करें करना करता करती करते कर दो दे दीजिए कीजिए रहा रही रहे \
+गया गई गए जा जाओ लगाओ लगा बंद चालू चला चलाओ खोलो खोल बजाओ बजा बताओ बता बताइए दिखाओ दिखा सुनाओ सुना बढ़ाओ बढ़ा घटाओ कम ज्यादा ज़्यादा थोड़ा थोड़ी आज कल अभी सर भाई जी वाला वाली वाले";
 
 struct Words {
     written: HashSet<&'static str>,
@@ -93,9 +110,53 @@ impl ReplyIn {
     }
 }
 
+fn without_dots(text: &str) -> String {
+    text.nfd().filter(|c| *c != '\u{93c}').collect()
+}
+
+type Spelled = HashMap<String, &'static str>;
+
+fn spelled(list: &'static str) -> Spelled {
+    list.split_whitespace().filter_map(|pair| pair.split_once('=')).map(|(hindi, english)| (without_dots(hindi), english)).collect()
+}
+
+static SMALL: LazyLock<Spelled> = LazyLock::new(|| spelled(ENGLISH_SMALL_WORDS));
+static ORDERS: LazyLock<Spelled> = LazyLock::new(|| spelled(ENGLISH_ORDERS));
+static COMMON: LazyLock<Spelled> = LazyLock::new(|| spelled(ENGLISH_COMMON));
+static HINDI_SMALL: LazyLock<HashSet<String>> = LazyLock::new(|| HINDI_LETTERS.split_whitespace().map(without_dots).collect());
+
+fn between_words(c: char) -> bool {
+    c.is_whitespace() || c == '।' || c.is_ascii_punctuation()
+}
+
+fn english_in_hindi_letters(text: &str) -> bool {
+    let plain = without_dots(text);
+    let words: Vec<&str> = plain.split(between_words).filter(|w| !w.is_empty() && !matches!(*w, "नोवा" | "हे" | "Nova")).collect();
+    let orders = words.first().is_some_and(|w| ORDERS.contains_key(*w));
+    let small = words.iter().filter(|w| SMALL.contains_key(**w)).count();
+    (orders || small > 0 && small * 4 >= words.len()) && !words.iter().any(|w| HINDI_SMALL.contains(*w))
+}
+
+pub fn in_english_letters(text: &str) -> Option<String> {
+    if !text.chars().any(is_devanagari) || !english_in_hindi_letters(text) {
+        return None;
+    }
+    let plain = without_dots(text);
+    Some(
+        plain
+            .split_inclusive(between_words)
+            .map(|piece| {
+                let word = piece.trim_end_matches(between_words);
+                let english = [&*SMALL, &*ORDERS, &*COMMON].iter().find_map(|list| list.get(word).copied());
+                format!("{}{}", english.unwrap_or(word), &piece[word.len()..])
+            })
+            .collect(),
+    )
+}
+
 pub fn heard(text: &str) -> Option<Lang> {
     if text.chars().any(is_devanagari) {
-        return Some(Lang::Hindi);
+        return Some(if english_in_hindi_letters(text) { Lang::English } else { Lang::Hindi });
     }
     let lower = text.to_lowercase();
     let words: Vec<Lang> =
@@ -205,6 +266,41 @@ mod tests {
         for text in ["Chrome", "50%", "", "🙂"] {
             assert_eq!(heard(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn hears_english_written_in_hindi_letters() {
+        for text in [
+            "हाउ दोएस ए रॉकेट इंजन वर्क",
+            "नोवा, व्हाट इज द टाइम",
+            "ओपन क्रोम",
+            "व्हाट इज द वेदर इन दिल्ली टुडे",
+            "टर्न अप द वॉल्यूम",
+            "हू इज द प्राइम मिनिस्टर ऑफ इंडिया",
+        ] {
+            assert_eq!(heard(text), Some(Lang::English), "{text}");
+        }
+        for text in [
+            "क्रोम ओपन करो",
+            "ओपन करो क्रोम",
+            "वॉल्यूम बढ़ाओ",
+            "नोवा, आज कौन सा दिन है",
+            "प्ले स्टोर खोलो",
+            "रॉकेट कैसे उड़ता है",
+            "दिल्ली का मौसम",
+            "स्क्रीनशॉट लो",
+            "क्रोम",
+        ] {
+            assert_eq!(heard(text), Some(Lang::Hindi), "{text}");
+        }
+    }
+
+    #[test]
+    fn english_is_put_back_in_english_letters() {
+        assert_eq!(in_english_letters("हाउ दोएस ए रॉकेट इंजन वर्क").as_deref(), Some("how does a rocket engine work"));
+        assert_eq!(in_english_letters("ओपन क्रोम।").as_deref(), Some("open क्रोम।"));
+        assert_eq!(in_english_letters("क्रोम खोलो"), None);
+        assert_eq!(in_english_letters("open Chrome"), None);
     }
 
     #[test]

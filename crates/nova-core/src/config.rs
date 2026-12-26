@@ -85,6 +85,7 @@ pub struct Settings {
     pub screen_control: bool,
     pub browser: String,
     pub phone_access: bool,
+    pub screen_view: bool,
     pub floating_core: bool,
     pub guardrails: Guardrails,
 }
@@ -110,6 +111,7 @@ impl Default for Settings {
             screen_control: false,
             browser: String::new(),
             phone_access: false,
+            screen_view: false,
             floating_core: true,
             guardrails: Guardrails::default(),
         }

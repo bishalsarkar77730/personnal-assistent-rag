@@ -28,10 +28,12 @@ class _Bar extends StatelessWidget {
 }
 
 class ChatBar extends StatelessWidget {
-  const ChatBar({super.key, required this.nova, required this.onSettings});
+  const ChatBar({super.key, required this.nova, required this.onSettings, required this.onScreen, required this.onPcs});
 
   final Nova nova;
   final VoidCallback onSettings;
+  final VoidCallback onScreen;
+  final VoidCallback onPcs;
 
   Color get _dot => switch (nova.status) {
     LinkStatus.online => Tone.success,
@@ -45,13 +47,33 @@ class ChatBar extends StatelessWidget {
     return _Bar(
       children: [
         const NovaMark(size: 28),
-        const SizedBox(width: Gap.m),
+        const SizedBox(width: Gap.s),
         Expanded(
-          child: MergeSemantics(
+          child: TextButton(
+            onPressed: onPcs,
+            style: const ButtonStyle(
+              alignment: Alignment.centerLeft,
+              padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: Gap.xs)),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Type.label.copyWith(height: 1.25)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        semanticsLabel: '$name. Choose another PC',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Type.label.copyWith(height: 1.25),
+                      ),
+                    ),
+                    const SizedBox(width: Gap.xs),
+                    const GlyphView(Glyph.unfold, size: 14, color: Tone.textSoft),
+                  ],
+                ),
                 Row(
                   children: [
                     LiveDot(color: _dot, size: 6),
@@ -67,6 +89,7 @@ class ChatBar extends StatelessWidget {
         ),
         const SizedBox(width: Gap.s),
         if (nova.online) _Telemetry(nova: nova),
+        IconAction(Glyph.screen, label: 'See and control the PC screen', onPressed: nova.online ? onScreen : null),
         IconAction(Glyph.settings, label: 'Settings', onPressed: onSettings),
       ],
     );
@@ -103,9 +126,10 @@ class _Telemetry extends StatelessWidget {
   }
 }
 
-class SettingsBar extends StatelessWidget {
-  const SettingsBar({super.key, required this.onBack});
+class PageBar extends StatelessWidget {
+  const PageBar(this.title, {super.key, required this.onBack});
 
+  final String title;
   final VoidCallback onBack;
 
   @override
@@ -116,7 +140,7 @@ class SettingsBar extends StatelessWidget {
         child: IconAction(Glyph.back, label: 'Back', color: Tone.text, onPressed: onBack),
       ),
       Expanded(
-        child: Semantics(header: true, child: const Text('Settings', style: Type.heading)),
+        child: Semantics(header: true, child: Text(title, style: Type.heading)),
       ),
     ],
   );

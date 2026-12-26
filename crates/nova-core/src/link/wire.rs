@@ -7,9 +7,13 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
+use crate::remote::Away;
+use crate::remote::hands::Hand;
+
 pub const VERSION: u32 = 1;
 pub const MAX_SAY: usize = 8000;
 pub const MAX_PATH: usize = 4096;
+pub const MAX_REST: u64 = 60_000;
 const MAX_NAME: usize = 40;
 
 const RELAYED: [&str; 10] = ["message", "delta", "restart", "done", "state", "system", "confirm", "control", "cleared", "settings"];
@@ -45,12 +49,24 @@ pub enum FromPhone {
         yes: bool,
     },
     Stop,
+    Rest {
+        ms: u64,
+    },
     OpenFile {
         path: String,
     },
     Do {
         action: String,
     },
+    ScreenOpen {
+        #[serde(default)]
+        monitor: usize,
+    },
+    ScreenClose,
+    ScreenSeen {
+        n: u32,
+    },
+    Hand(Hand),
     #[serde(other)]
     Unknown,
 }
@@ -74,6 +90,8 @@ pub enum ToPhone<'a> {
     Paired { token: String, id: &'a str, name: &'a str },
     Denied { reason: Reason },
     Did { action: &'a str, value: Option<u8>, error: Option<&'a str> },
+    ScreenOn { width: usize, height: usize, monitor: usize, monitors: usize },
+    ScreenOff { why: Away },
 }
 
 impl ToPhone<'_> {
@@ -82,7 +100,7 @@ impl ToPhone<'_> {
     }
 }
 
-pub fn welcome(greeting: Value, name: &str, version: &str) -> String {
+pub fn welcome(greeting: Value, name: &str, version: &str, addresses: &[String], port: u16) -> String {
     let mut fields = match greeting {
         Value::Object(fields) => fields,
         _ => Map::new(),
@@ -90,6 +108,8 @@ pub fn welcome(greeting: Value, name: &str, version: &str) -> String {
     fields.insert("t".into(), "welcome".into());
     fields.insert("name".into(), name.into());
     fields.insert("version".into(), version.into());
+    fields.insert("addresses".into(), addresses.into());
+    fields.insert("port".into(), port.into());
     Value::Object(fields).to_string()
 }
 
@@ -99,7 +119,10 @@ pub fn event(mut event: Value) -> Option<Utf8Bytes> {
         return None;
     }
     if kind == "settings" {
-        event = json!({ "type": "settings", "settings": { "voice_gender": event.pointer("/settings/voice_gender")? } });
+        event = json!({ "type": "settings", "settings": {
+            "voice_gender": event.pointer("/settings/voice_gender")?,
+            "screen_view": event.pointer("/settings/screen_view")?,
+        } });
     }
     Some(json!({ "t": "event", "event": event }).to_string().into())
 }
@@ -152,9 +175,12 @@ mod tests {
 
     #[test]
     fn phones_learn_only_the_voice_from_the_settings() {
-        let whole = json!({ "type": "settings", "has_key": true, "settings": { "voice_gender": "female", "city": "Kolkata", "ollama_url": "http://10.0.0.5" } });
+        let whole = json!({ "type": "settings", "has_key": true, "settings": { "voice_gender": "female", "screen_view": true, "city": "Kolkata", "ollama_url": "http://10.0.0.5" } });
         let sent: Value = serde_json::from_str(event(whole).unwrap().as_str()).unwrap();
-        assert_eq!(sent, json!({ "t": "event", "event": { "type": "settings", "settings": { "voice_gender": "female" } } }));
+        assert_eq!(
+            sent,
+            json!({ "t": "event", "event": { "type": "settings", "settings": { "voice_gender": "female", "screen_view": true } } })
+        );
         assert!(event(json!({ "type": "settings", "settings": {} })).is_none());
         assert!(event(json!({ "type": "level", "level": 40 })).is_none());
     }

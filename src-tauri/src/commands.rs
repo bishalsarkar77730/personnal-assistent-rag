@@ -70,9 +70,12 @@ pub fn clear_chat(assistant: State<'_, Assistant>) {
 
 #[tauri::command]
 pub async fn save_settings(app: AppHandle, assistant: State<'_, Assistant>, settings: Settings) -> Reply {
-    if settings.phone_access && !assistant.settings().phone_access {
+    let now = assistant.settings();
+    let opening = (settings.phone_access && !now.phone_access) || (settings.screen_view && !now.screen_view);
+    if settings.phone_access && opening {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        if !firewall::is_open(&exe) && !firewall::request(&exe, firewall::OPEN).await.map_err(plain)? {
+        let ready = firewall::is_open_from_anywhere(&exe) || firewall::request(&exe, firewall::OPEN).await.map_err(plain)?;
+        if !ready && !firewall::is_open(&exe) {
             return Err("Phone access stays off, because Windows was not given permission to let your phone reach Nova.".into());
         }
     }

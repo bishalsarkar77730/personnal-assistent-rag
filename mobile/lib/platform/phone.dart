@@ -36,6 +36,7 @@ abstract interface class Phone {
   Future<bool> openLink(String url);
 
   Future<bool> useLocal(bool wanted);
+  Future<void> stayLit(bool wanted);
   Future<List<String>> broadcasts();
   Future<String> deviceName();
 
@@ -116,6 +117,8 @@ class AndroidPhone implements Phone {
 
   @override
   Future<bool> useLocal(bool wanted) async => await _call<bool>('useLocal', {'wanted': wanted}) ?? false;
+  @override
+  Future<void> stayLit(bool wanted) => _call('stayLit', {'wanted': wanted});
   @override
   Future<List<String>> broadcasts() async => await _channel.invokeListMethod<String>('broadcasts') ?? const [];
   @override

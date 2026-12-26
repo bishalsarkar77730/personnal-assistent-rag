@@ -61,6 +61,8 @@ class FakePhone implements Phone {
   @override
   Future<bool> useLocal(bool wanted) async => false;
   @override
+  Future<void> stayLit(bool wanted) async {}
+  @override
   Future<List<String>> broadcasts() async => const [];
   @override
   Future<String> deviceName() async => 'Test phone';
@@ -87,4 +89,4 @@ class FakeFinder implements PcFinder {
   Stream<FoundPc> search({List<String> also = const [], Duration lasting = const Duration(seconds: 4)}) => Stream.fromIterable(pcs);
 }
 
-Future<Wire> noAnswer(Address address, {String? pinned}) async => throw const Unreachable();
+Future<Wire> noAnswer(Address address, {String? pinned, Duration patience = Duration.zero}) async => throw const Unreachable();

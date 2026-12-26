@@ -71,7 +71,7 @@ class SettingsPage extends StatelessWidget {
                 children: [
                   _Toggle(
                     label: 'Read replies aloud',
-                    detail: 'On this phone, with its own voice',
+                    detail: 'Answers to what you ask from this phone',
                     on: nova.readAloud,
                     onChanged: (on) => unawaited(nova.chooseReadAloud(on)),
                   ),
@@ -95,7 +95,7 @@ class SettingsPage extends StatelessWidget {
                               Text('Version $appVersion', style: Type.meta),
                               SizedBox(height: Gap.s),
                               Text(
-                                'What you say goes straight to your PC over your own network, encrypted. No account, no tracking.',
+                                'What you say goes straight to your PC over your own network or Tailscale, encrypted. No account, no tracking.',
                                 style: Type.soft,
                               ),
                             ],

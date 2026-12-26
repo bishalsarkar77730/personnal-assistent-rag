@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'address.dart';
+import 'fingers.dart';
 import 'json.dart';
 import 'models.dart';
 import 'voices.dart';
@@ -76,6 +78,8 @@ class Welcome extends Frame {
     this.task,
     this.health,
     this.voiceGender = VoiceGender.male,
+    this.screenView,
+    this.away,
   });
   final String name;
   final String version;
@@ -85,11 +89,41 @@ class Welcome extends Frame {
   final ScreenTask? task;
   final PcHealth? health;
   final VoiceGender voiceGender;
+  final bool? screenView;
+  final String? away;
 }
 
 class SettingsChanged extends Frame {
-  const SettingsChanged(this.voiceGender);
+  const SettingsChanged(this.voiceGender, {this.screenView});
   final VoiceGender voiceGender;
+  final bool? screenView;
+}
+
+enum ScreenAway {
+  notAllowed,
+  stopped,
+  hidden,
+  closed;
+
+  static ScreenAway read(Object? value) => switch (value) {
+    'not_allowed' => notAllowed,
+    'stopped' => stopped,
+    'hidden' => hidden,
+    _ => closed,
+  };
+}
+
+class ScreenOn extends Frame {
+  const ScreenOn({required this.width, required this.height, required this.monitor, required this.monitors});
+  final int width;
+  final int height;
+  final int monitor;
+  final int monitors;
+}
+
+class ScreenOff extends Frame {
+  const ScreenOff(this.why);
+  final ScreenAway why;
 }
 
 class Did extends Frame {
@@ -164,6 +198,8 @@ Frame? readFrame(String text) {
     'denied' => Denied(Denial.read(json['reason'])),
     'welcome' => _welcome(json),
     'did' => _did(json),
+    'screen_on' => _screenOn(json),
+    'screen_off' => ScreenOff(ScreenAway.read(json['why'])),
     'event' => _event(asJson(json['event'])),
     _ => null,
   };
@@ -199,7 +235,20 @@ Welcome _welcome(Json json) => Welcome(
   task: ScreenTask.read(json['control']),
   health: PcHealth.read(json['system']),
   voiceGender: _voiceGender(json),
+  screenView: _screenView(json),
+  away: asList(json['addresses']).map(asText).where((host) => Address(host, defaultPort).isOverlay).firstOrNull,
 );
+
+Frame? _screenOn(Json json) {
+  final (width, height) = (asInt(json['width']) ?? 0, asInt(json['height']) ?? 0);
+  if (width < 1 || height < 1) return null;
+  return ScreenOn(width: width, height: height, monitor: asInt(json['monitor']) ?? 0, monitors: asInt(json['monitors']) ?? 1);
+}
+
+bool? _screenView(Json json) {
+  final value = asJson(json['settings'])?['screen_view'];
+  return value is bool ? value : null;
+}
 
 VoiceGender _voiceGender(Json json) => VoiceGender.read(asJson(json['settings'])?['voice_gender']);
 
@@ -234,7 +283,7 @@ Frame? _event(Json? event) {
       final level = asDouble(event['level']);
       return level == null ? null : LevelChanged((level / 100).clamp(0.0, 1.0));
     case 'settings':
-      return SettingsChanged(_voiceGender(event));
+      return SettingsChanged(_voiceGender(event), screenView: _screenView(event));
     case 'cleared':
       return const ChatCleared();
     default:
@@ -261,7 +310,25 @@ abstract final class Outgoing {
 
   static const Json stop = {'t': 'stop'};
 
+  static Json rest(Duration time) => {'t': 'rest', 'ms': time.inMilliseconds};
+
   static Json openFile(String path) => {'t': 'open_file', 'path': path};
 
   static Json act(PcAction action) => {'t': 'do', 'action': action.wire};
+
+  static Json screenOpen(int monitor) => {'t': 'screen_open', 'monitor': monitor};
+
+  static const Json screenClose = {'t': 'screen_close'};
+
+  static Json screenSeen(int number) => {'t': 'screen_seen', 'n': number};
+
+  static Json handMove(int x, int y) => {'t': 'hand', 'k': 'move', 'x': x, 'y': y};
+
+  static Json handPress(Finger finger, {required bool down}) => {'t': 'hand', 'k': down ? 'down' : 'up', 'b': finger.name};
+
+  static Json handWheel(int x, int y) => {'t': 'hand', 'k': 'wheel', 'x': x, 'y': y};
+
+  static Json handText(String text) => {'t': 'hand', 'k': 'text', 's': text};
+
+  static Json handKeys(String keys) => {'t': 'hand', 'k': 'keys', 's': keys};
 }

@@ -46,8 +46,8 @@ with the sound of the voice. Clicks go through it, and it never appears during g
 
 ## From your phone
 
-The Android app talks to Nova over your own network, so you can speak or type a command, see the answer arrive, control
-volume and music, watch a screen task and stop it.
+The Android app talks to Nova over your own network, or from anywhere through Tailscale, so you can speak or type a command,
+see the answer arrive, control volume and music, watch a screen task and stop it. It can also show the PC's screen live.
 
 1. Copy `Nova-1.0.0.apk` to the phone and open it. Android asks to allow installing from that source.
 2. On the PC: **Settings → Phone**, switch on phone access and press **Add a phone**. Windows asks for an administrator
@@ -55,8 +55,46 @@ volume and music, watch a screen task and stop it.
 3. In the app, choose your PC. Both screens show a six-digit number. If they match, press **Yes, allow** on the PC.
 
 That is needed once per phone. Remove a phone in the same place at any time; it is cut off at once.
-The connection is encrypted, the app accepts only the PC it was paired with, and Nova answers only addresses on a local network.
-The PC must be on. The guardrails apply to the phone as well.
+The connection is encrypted, the app accepts only the PC it was paired with, and Nova answers only addresses on a local network
+or on Tailscale. The PC must be on. The guardrails apply to what you ask Nova from the phone as well.
+
+### Live screen
+
+An approved phone can see the PC's screen live and use its mouse and keyboard. This is off at first: switch on
+**Settings → Phone → Show my screen on my phone** on the PC. The switch appears once phone access is on.
+Then press the screen button in the top bar of the app.
+
+| | Trackpad mode | Touch mode |
+|---|---|---|
+| Click | Tap anywhere; the pointer stays where it is | Tap the exact spot |
+| Move the pointer | Drag | It goes where you touch |
+| Drag something | Tap, then drag | Drag |
+| Right click | Hold, or tap with two fingers | The same |
+| Scroll | Two fingers | The same |
+| Zoom | Pinch | The same |
+
+The keyboard has the special keys of a PC as well, and with several monitors you can switch between them.
+
+- A bar at the top of the PC's screen shows which phone is viewing. **Stop** on it ends the viewing at once.
+- The phone sees everything on the screen and you do the clicking, so the guardrails and blocked apps do not apply here.
+- The PC must be on, awake and signed in. The lock screen and administrator permission prompts cannot be shown or controlled.
+- Programs that run as administrator may ignore the phone's mouse and keyboard.
+
+### Several PCs
+
+Tap the PC's name in the top bar of the app to open **My PCs**. It shows which PCs are answering. Tap one to give it
+commands, or the button beside it to open its screen. The app is connected to one PC at a time.
+
+Every PC needs Nova with phone access on, and someone at that PC has to allow the phone once. **Add a PC** finds the ones
+on the same network by itself. For a PC somewhere else, choose **Enter the address instead** and type its Tailscale address.
+
+### From anywhere
+
+1. Install [Tailscale](https://tailscale.com) on the PC and on the phone, and sign in with the same account on both.
+2. Connect the phone to Nova once at home, on the same Wi-Fi. It learns the PC's Tailscale address then.
+
+After that the app switches by itself when you leave home, as long as Tailscale is on at both ends. It uses the same encrypted
+connection (TLS, port 47600) and still accepts only the certificate of your PC. No port has to be opened in the router.
 
 ## Install
 
@@ -110,6 +148,7 @@ that memory back.
 |---|---|---|
 | The conversation, and the notes or file text needed for that answer | Google Gemini | You ask an open question and Gemini is in use |
 | Text and pictures of the screen | Google Gemini | Only during a screen task you asked for |
+| Live pictures of the screen | Your approved phone, directly or through Tailscale, encrypted | Only while the live screen is open on the phone |
 | Search words | Google Search through Gemini, DuckDuckGo, Google News, Wikipedia, YouTube Music | A web search or song is needed |
 | City name | Open-Meteo, Wikipedia | You ask about the weather |
 | The text of spoken replies | Microsoft's online voice | "Read replies aloud" is on, and the voice files are missing or the online voice is chosen |

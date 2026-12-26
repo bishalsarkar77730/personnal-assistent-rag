@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../core/address.dart';
 import '../core/json.dart';
@@ -28,6 +29,7 @@ class Wire {
   late final StreamSubscription<Object?> _listening;
   final _early = <String>[];
   void Function(String frame)? _onFrame;
+  void Function(Uint8List picture)? _onPicture;
   void Function()? _onClosed;
   bool _closed = false;
 
@@ -91,8 +93,9 @@ class Wire {
     }
   }
 
-  void attach({required void Function(String frame) onFrame, required void Function() onClosed}) {
+  void attach({required void Function(String frame) onFrame, required void Function() onClosed, void Function(Uint8List picture)? onPicture}) {
     _onFrame = onFrame;
+    _onPicture = onPicture;
     _onClosed = onClosed;
     final waiting = [..._early];
     _early.clear();
@@ -104,6 +107,7 @@ class Wire {
 
   void detach() {
     _onFrame = null;
+    _onPicture = null;
     _onClosed = null;
   }
 
@@ -127,7 +131,9 @@ class Wire {
   }
 
   void _received(Object? data) {
-    if (_closed || data is! String) return;
+    if (_closed) return;
+    if (data is Uint8List) return _onPicture?.call(data);
+    if (data is! String) return;
     final handler = _onFrame;
     if (handler == null) {
       _early.add(data);

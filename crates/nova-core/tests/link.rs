@@ -2,6 +2,7 @@
 use std::future::Future;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
@@ -32,6 +33,8 @@ struct Pc {
     orders: Mutex<Vec<Order>>,
     views: Mutex<Vec<PhonesView>>,
     stop: Notify,
+    may_view: AtomicBool,
+    viewed: Mutex<Vec<(String, bool)>>,
 }
 
 impl Pc {
@@ -63,6 +66,12 @@ impl Host for Pc {
     }
     fn changed(&self, view: PhonesView) {
         self.views.lock().unwrap().push(view);
+    }
+    fn may_view(&self) -> bool {
+        self.may_view.load(Ordering::SeqCst)
+    }
+    fn viewed(&self, phone: &str, on: bool) {
+        self.viewed.lock().unwrap().push((phone.into(), on));
     }
 }
 
@@ -454,6 +463,35 @@ async fn a_removed_phone_is_cut_off_at_once() {
     phone.hello(PHONE, &token).await;
     assert_eq!(phone.denied().await, "unknown");
     rig.link.remove("nobody").unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_screen_is_shown_only_with_permission_and_the_pc_can_stop_it() {
+    let rig = rig().await;
+    let (mut phone, _) = rig.paired(PHONE).await;
+    phone.send(json!({ "t": "screen_open" })).await;
+    assert_eq!(phone.receive().await, json!({ "t": "screen_off", "why": "not_allowed" }));
+    assert!(rig.pc.viewed.lock().unwrap().is_empty());
+
+    rig.pc.may_view.store(true, Ordering::SeqCst);
+    phone.send(json!({ "t": "screen_open", "monitor": 0 })).await;
+    let shown = phone.receive().await;
+    assert!(shown["t"] == "screen_on" || shown["why"] == "hidden", "{shown}");
+    until("the PC knows who is watching", || rig.pc.viewed.lock().unwrap().last().is_some_and(|(_, on)| *on)).await;
+    rig.link.stop_viewing();
+    loop {
+        let next = phone.receive().await;
+        if next["why"] == "stopped" {
+            break;
+        }
+        assert_ne!(next["t"], "screen_off", "{next}");
+    }
+    until("nobody is watching", || rig.pc.viewed.lock().unwrap().last().is_some_and(|(_, on)| !*on)).await;
+
+    phone.send(json!({ "t": "screen_open" })).await;
+    until("the phone watches again", || rig.pc.viewed.lock().unwrap().last().is_some_and(|(_, on)| *on)).await;
+    drop(phone);
+    until("leaving ends it", || rig.pc.viewed.lock().unwrap().last().is_some_and(|(_, on)| !*on)).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

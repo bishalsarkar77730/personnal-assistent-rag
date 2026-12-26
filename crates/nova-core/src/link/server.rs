@@ -19,6 +19,8 @@ use tokio_tungstenite::tungstenite::{Bytes, Error, Message};
 use super::identity::{self, Identity};
 use super::outbox::{End, Out, Outbox};
 use super::wire::{self, FromPhone, Reason, ToPhone};
+use crate::remote::{Remote, Shown, Viewer};
+
 use super::{Core, Did, Door, Order, Problem, Quick, Verdict, firewall, net};
 
 const PATH: &str = "/nova";
@@ -362,6 +364,38 @@ fn ticker(every: Duration) -> tokio::time::Interval {
     ticker
 }
 
+struct Eyes {
+    core: Arc<Core>,
+    outbox: Arc<Outbox>,
+    phone: String,
+}
+
+impl Viewer for Eyes {
+    fn show(&self, shown: Shown) {
+        match shown {
+            Shown::Frame(frame) => self.outbox.frame(frame),
+            Shown::On { width, height, monitor, monitors } => {
+                self.outbox.drop_frames();
+                self.outbox.reply(ToPhone::ScreenOn { width, height, monitor, monitors }.text());
+            }
+            Shown::Off(why) => {
+                self.outbox.drop_frames();
+                self.outbox.reply(ToPhone::ScreenOff { why }.text());
+            }
+        }
+    }
+
+    fn allowed(&self) -> bool {
+        !self.outbox.is_over() && self.core.host.upgrade().is_some_and(|host| host.may_view())
+    }
+
+    fn watching(&self, on: bool) {
+        if let Some(host) = self.core.host.upgrade() {
+            host.viewed(&self.phone, on);
+        }
+    }
+}
+
 async fn session(core: Arc<Core>, socket: Socket, device: String) {
     let outbox = Arc::new(Outbox::new());
     let Some(seat) = core.join(&device, &outbox) else {
@@ -370,13 +404,20 @@ async fn session(core: Arc<Core>, socket: Socket, device: String) {
     save_quietly(&core).await;
     let (orders, queue) = mpsc::channel(MAX_QUEUED);
     tokio::spawn(carry_out(core.clone(), queue, outbox.clone()));
+    let remote = Arc::new(Remote::new(Eyes { core: core.clone(), outbox: outbox.clone(), phone: core.name_of(&device) }));
+    {
+        let mut remotes = core.remotes.lock();
+        remotes.retain(|r| r.strong_count() > 0);
+        remotes.push(Arc::downgrade(&remote));
+    }
     let (mut sink, mut stream) = socket.split();
     let end = tokio::select! {
-        () = read(&core, &mut stream, orders, &outbox) => None,
+        () = read(&core, &mut stream, orders, &outbox, &remote) => None,
         () = write(&core, &mut sink, &outbox) => None,
         end = outbox.ended() => Some(end),
     };
     drop(seat);
+    remote.close();
     if let Ok(socket) = sink.reunite(stream) {
         farewell(socket, (end == Some(End::Removed)).then_some(Reason::Unknown)).await;
     }
@@ -398,6 +439,7 @@ async fn write(core: &Core, sink: &mut (impl SinkExt<Message, Error = Error> + U
         };
         let message = match out {
             Some(Out::Text(text)) => Message::Text(text),
+            Some(Out::Frame(frame)) => Message::Binary(frame),
             Some(Out::Welcome) => match core.welcome() {
                 Some(text) => Message::text(text),
                 None => return,
@@ -410,7 +452,13 @@ async fn write(core: &Core, sink: &mut (impl SinkExt<Message, Error = Error> + U
     }
 }
 
-async fn read(core: &Core, stream: &mut (impl Stream<Item = Result<Message, Error>> + Unpin), orders: mpsc::Sender<Task>, outbox: &Outbox) {
+async fn read(
+    core: &Core,
+    stream: &mut (impl Stream<Item = Result<Message, Error>> + Unpin),
+    orders: mpsc::Sender<Task>,
+    outbox: &Outbox,
+    remote: &Remote,
+) {
     let room = Arc::new(Semaphore::new(MAX_ORDERS));
     while let Ok(Some(Ok(message))) = timeout(core.tuning.dead, stream.next()).await {
         let text = match message {
@@ -421,6 +469,28 @@ async fn read(core: &Core, stream: &mut (impl Stream<Item = Result<Message, Erro
         let Ok(message) = serde_json::from_str(&text) else {
             continue;
         };
+        let message = match message {
+            FromPhone::ScreenOpen { monitor } => {
+                if let Err(e) = remote.open(monitor) {
+                    tracing::warn!(error = %format!("{e:#}"), "the screen could not be shown");
+                }
+                continue;
+            }
+            FromPhone::ScreenClose => {
+                remote.close();
+                outbox.drop_frames();
+                continue;
+            }
+            FromPhone::ScreenSeen { n } => {
+                remote.seen(n);
+                continue;
+            }
+            FromPhone::Hand(act) => {
+                remote.hand(act);
+                continue;
+            }
+            message => message,
+        };
         let (order, action) = match read_order(message) {
             Ok(Some(order)) => order,
             Ok(None) => continue,
@@ -429,7 +499,7 @@ async fn read(core: &Core, stream: &mut (impl Stream<Item = Result<Message, Erro
                 continue;
             }
         };
-        let urgent = matches!(order, Order::Stop | Order::Answer(_));
+        let urgent = matches!(order, Order::Stop | Order::Rest(_) | Order::Answer(_));
         let place = if urgent { None } else { room.clone().try_acquire_owned().ok() };
         if !urgent && place.is_none() {
             outbox.reply(did(action, &Did::failed(BUSY)));
@@ -458,6 +528,7 @@ fn read_order(message: FromPhone) -> Result<Option<(Order, &'static str)>, (Stri
         FromPhone::Say { text } => Some((Order::Say(text), "say")),
         FromPhone::Answer { yes } => Some((Order::Answer(yes), "answer")),
         FromPhone::Stop => Some((Order::Stop, "stop")),
+        FromPhone::Rest { ms } => Some((Order::Rest(Duration::from_millis(ms.min(wire::MAX_REST))), "rest")),
         FromPhone::OpenFile { path } if path.trim().is_empty() || path.len() > wire::MAX_PATH => {
             return Err(("open_file".into(), "That is not a file."));
         }
@@ -508,6 +579,8 @@ mod tests {
         assert!(read(r#"{"t":"say","text":"  "}"#) == Ok(None));
         assert!(read(r#"{"t":"new_thing","x":1}"#) == Ok(None));
         assert!(read(r#"{"t":"hello"}"#) == Ok(None));
+        assert!(read(r#"{"t":"rest","ms":1500}"#) == Ok(Some(Order::Rest(Duration::from_millis(1500)))));
+        assert!(read(r#"{"t":"rest","ms":99999999}"#) == Ok(Some(Order::Rest(Duration::from_secs(60)))));
         assert!(read(r#"{"t":"do","action":"format_disk"}"#).is_err());
         assert!(read(&format!(r#"{{"t":"say","text":"{}"}}"#, "é".repeat(8000))).is_ok());
         assert!(read(&format!(r#"{{"t":"say","text":"{}"}}"#, "e".repeat(8001))).is_err());

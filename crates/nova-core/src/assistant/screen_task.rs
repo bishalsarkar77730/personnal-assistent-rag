@@ -80,11 +80,11 @@ impl Inner {
         matches!(tokio::time::timeout(ANSWER_WITHIN, answer).await, Ok(Ok(true)))
     }
 
-    pub(super) fn redirect(&self, text: &str) -> bool {
+    pub(super) fn redirect(&self, said: &str, text: &str) -> bool {
         if self.control.lock().is_none() {
             return false;
         }
-        self.push(Speaker::User, text.to_string(), None, Vec::new(), false);
+        self.push(Speaker::User, said.to_string(), None, Vec::new(), false);
         let intent = parse(text, &self.apps.read());
         let waiting = self.pending.lock().take_if(|p| matches!(p.ask, Ask::Reply { .. }));
         if let Some(Pending { ask: Ask::Reply { reply, .. }, .. }) = waiting {

@@ -2,13 +2,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Once;
 
 use anyhow::{Context, Result, ensure};
-use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+use parking_lot::Mutex;
+use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState};
 
 use super::capture::RATE;
 use crate::nlu::text::tokenize;
 
 pub struct Whisper {
     ctx: WhisperContext,
+    state: Mutex<Option<WhisperState>>,
     threads: i32,
     taught: bool,
 }
@@ -39,7 +41,7 @@ impl Whisper {
         let ctx = WhisperContext::new_with_params(model, params).context("cannot load speech model")?;
         let threads = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4)) as i32;
         let taught = model.file_name().is_some_and(|name| name.to_string_lossy().contains("hinglish"));
-        Ok(Self { ctx, threads, taught })
+        Ok(Self { ctx, state: Mutex::default(), threads, taught })
     }
 
     pub fn warm(&self) {
@@ -83,7 +85,11 @@ impl Whisper {
             p.set_audio_ctx(SHORT_CONTEXT);
         }
 
-        let mut state = self.ctx.create_state().context("speech recogniser out of memory")?;
+        let mut kept = self.state.lock();
+        let mut state = match kept.take() {
+            Some(state) => state,
+            None => self.ctx.create_state().context("speech recogniser out of memory")?,
+        };
         state.full(p, &padded).context("speech recognition failed")?;
         let mut text = String::new();
         for s in state.as_iter() {
@@ -91,6 +97,7 @@ impl Whisper {
                 text.push_str(&s.to_str_lossy()?);
             }
         }
+        *kept = Some(state);
         let text = text.trim();
         Ok((!is_hallucination(text)).then(|| text.to_string()))
     }
@@ -104,6 +111,9 @@ fn repeats_hint(text: &str) -> bool {
 
 fn is_hallucination(text: &str) -> bool {
     let t = text.to_lowercase();
+    if t.trim_matches(|c: char| !c.is_alphanumeric()) == "nan" {
+        return true;
+    }
     if t.is_empty() || PROMPT.contains(text) && text.split_whitespace().count() > 3 {
         return true;
     }

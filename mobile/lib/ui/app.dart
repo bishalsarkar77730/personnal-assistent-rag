@@ -7,6 +7,7 @@ import '../state/nova.dart';
 import 'chat_page.dart';
 import 'entry_page.dart';
 import 'look.dart';
+import 'pcs_page.dart';
 
 class NovaApp extends StatefulWidget {
   const NovaApp({super.key, required this.nova});
@@ -64,6 +65,7 @@ class _NovaAppState extends State<NovaApp> {
             listenable: widget.nova,
             builder: (context, _) => switch (widget.nova.stage) {
               Stage.starting => const SizedBox.expand(),
+              Stage.choosing => SafeArea(child: PcsPage(nova: widget.nova)),
               Stage.talking => ChatPage(nova: widget.nova),
               _ => EntryPage(nova: widget.nova),
             },

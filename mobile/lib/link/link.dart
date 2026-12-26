@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import '../core/address.dart';
 import '../core/frames.dart';
@@ -7,7 +8,7 @@ import '../core/models.dart';
 import 'discovery.dart';
 import 'wire.dart';
 
-typedef Dial = Future<Wire> Function(Address address, {String? pinned});
+typedef Dial = Future<Wire> Function(Address address, {String? pinned, Duration patience});
 
 enum LinkStatus { resting, connecting, online, unreachable, noNetwork, certificateChanged, wrongVersion, removed }
 
@@ -28,8 +29,10 @@ class Link {
     required this.onStatus,
     required this.onFrame,
     required this.onMoved,
+    this.onPicture,
     this.dial = Wire.open,
     this.beforeDial,
+    this._hasNetwork = true,
     this.welcomePatience = const Duration(seconds: 10),
   });
 
@@ -38,6 +41,7 @@ class Link {
   final void Function(LinkStatus status) onStatus;
   final void Function(Frame frame) onFrame;
   final void Function(PairedPc pc) onMoved;
+  final void Function(Uint8List picture)? onPicture;
   final Dial dial;
   final Future<void> Function(Address address)? beforeDial;
   final Duration welcomePatience;
@@ -49,11 +53,19 @@ class Link {
   int _failures = 0;
   int _turn = 0;
   LinkStatus _status = LinkStatus.resting;
-  bool _hasNetwork = true;
+  bool _hasNetwork;
 
   PairedPc get pc => _pc;
   LinkStatus get status => _status;
   bool get online => _status == LinkStatus.online;
+  bool get onTheRoad => !_hasNetwork;
+
+  Address get _home => Address(_pc.host, _pc.port);
+  Address? get _away => switch (_pc.away) {
+    final host? when host != _pc.host => Address(host, _pc.port),
+    _ => null,
+  };
+  bool get _reachableFromAnywhere => _away != null || _home.isOverlay;
 
   void adopt(Wire wire) {
     _turn++;
@@ -81,6 +93,11 @@ class Link {
         _failures = 0;
         unawaited(_try());
       }
+    } else if (_reachableFromAnywhere) {
+      if (online && (_wire?.address.isOverlay ?? false)) return;
+      _drop();
+      _failures = 0;
+      unawaited(_try());
     } else {
       _drop();
       _failed(LinkStatus.noNetwork);
@@ -113,20 +130,22 @@ class Link {
     if (_failures == 0) _say(LinkStatus.connecting);
 
     var changed = false;
-    final first = Address(_pc.host, _pc.port);
-    try {
-      final wire = await _open(first);
-      return turn == _turn ? _take(wire, greet: true) : wire.close();
-    } on CertificateChanged {
-      changed = true;
-    } on Unreachable {
-      changed = false;
+    final (home, away) = (_home, _away);
+    for (final address in [if (_hasNetwork || away == null) home, ?away]) {
+      try {
+        final wire = await _open(address, quick: away != null && address == home);
+        return turn == _turn ? _take(wire, greet: true) : wire.close();
+      } on CertificateChanged {
+        changed = true;
+      } on Unreachable {
+        if (turn != _turn) return;
+      }
+      if (turn != _turn) return;
     }
-    if (turn != _turn) return;
 
-    final heard = await _locate();
+    final heard = _hasNetwork || !_reachableFromAnywhere ? await _locate() : null;
     if (turn != _turn) return;
-    if (heard != null && heard.address != first) {
+    if (heard != null && heard.address != home) {
       try {
         final wire = await _open(heard.address);
         if (turn != _turn) return wire.close();
@@ -140,12 +159,16 @@ class Link {
       if (turn != _turn) return;
     }
     if (changed) return _say(LinkStatus.certificateChanged);
-    _failed(_hasNetwork ? LinkStatus.unreachable : LinkStatus.noNetwork);
+    _failed(_hasNetwork || _reachableFromAnywhere ? LinkStatus.unreachable : LinkStatus.noNetwork);
   }
 
-  Future<Wire> _open(Address address) async {
+  Future<Wire> _open(Address address, {bool quick = false}) async {
     await beforeDial?.call(address);
-    return dial(address, pinned: _pc.fingerprint);
+    return dial(
+      address,
+      pinned: _pc.fingerprint,
+      patience: Duration(milliseconds: quick ? 2500 : 6000),
+    );
   }
 
   Future<FoundPc?> _locate() async {
@@ -168,6 +191,9 @@ class Link {
     });
     wire.attach(
       onFrame: (text) => _received(wire, text),
+      onPicture: (picture) {
+        if (_wire == wire && online) onPicture?.call(picture);
+      },
       onClosed: () {
         if (_wire != wire) return;
         _drop();
@@ -183,10 +209,10 @@ class Link {
     switch (frame) {
       case null:
         return;
-      case Welcome(:final name):
+      case Welcome(:final name, :final away):
         _welcomeLimit?.cancel();
         _failures = 0;
-        if (name != _pc.name) _remember(_pc.moved(name: name));
+        if (name != _pc.name || (away != null && away != _pc.away)) _remember(_pc.moved(name: name, away: away));
         onFrame(frame);
         _say(LinkStatus.online);
       case Denied(:final reason):

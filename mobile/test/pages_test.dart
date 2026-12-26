@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nova/core/address.dart';
@@ -193,6 +195,134 @@ void main() {
         await finish(tester, nova);
       });
     }
+  }
+
+  for (final MapEntry(key: name, value: size) in sizes.entries) {
+    testWidgets('$name shows the PC screen in every state', (tester) async {
+      final handle = tester.ensureSemantics();
+      final nova = await paired();
+      showOnline(nova, chat);
+      nova.screenView = false;
+      await show(tester, nova, size, scale: 2);
+      await tester.pump(const Duration(seconds: 2));
+      showOnline(nova, chat);
+      await tester.pump();
+      final open = find.bySemanticsLabel('See and control the PC screen');
+      if (open.evaluate().isEmpty) {
+        handle.dispose();
+        return finish(tester, nova);
+      }
+      await tester.tap(open);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      showOnline(nova, chat);
+      await tester.pump();
+      expect(find.text('Opening the screen'), findsOneWidget);
+      for (final why in ScreenAway.values) {
+        nova.receive(ScreenOff(why));
+        await tester.pump();
+      }
+      nova.receive(const ScreenOff(ScreenAway.notAllowed));
+      await tester.pump();
+      expect(find.textContaining('Show my screen on my phone'), findsOneWidget);
+      nova.receive(const ScreenOn(width: 1920, height: 1080, monitor: 1, monitors: 3));
+      await tester.pump();
+      expect(find.bySemanticsLabel('Next screen, now 2 of 3'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Trackpad mode, switch to touch'));
+      await tester.pump();
+      expect(find.bySemanticsLabel('Touch mode, switch to trackpad'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Show the keyboard'));
+      tester.view.viewInsets = FakeViewPadding(bottom: size.height * 0.45);
+      await tester.pump();
+      expect(find.bySemanticsLabel('Escape'), findsOneWidget);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pump();
+      nova.status = LinkStatus.unreachable;
+      nova.remote.lost();
+      await tester.pump();
+      expect(find.textContaining('is not connected'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Close the screen'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(nova.remote.wanted, isFalse);
+      handle.dispose();
+      await finish(tester, nova);
+    });
+  }
+
+  for (final MapEntry(key: name, value: size) in sizes.entries) {
+    testWidgets('$name lists every PC, switches, and adds one', (tester) async {
+      final handle = tester.ensureSemantics();
+      final phone = FakePhone(pcHost: '192.168.1.5')
+        ..secrets['pcs'] = jsonEncode([
+          for (final number in [10, 2])
+            {'id': 'pc-x$number', 'name': 'OFFICE$number-DESKTOP', 'host': '100.95.8.$number', 'port': 47600, 'fp': 'b$number', 'token': 'dG9rZW4='},
+        ]);
+      final finder = FakeFinder([const FoundPc(id: 'pc-x2', name: 'OFFICE2-DESKTOP', address: Address('100.95.8.2', 47600))]);
+      final nova = Nova(phone: phone, finder: finder, dial: noAnswer);
+      await nova.begin();
+      expect(nova.pcs.map((pc) => pc.name), ['BISHAL-DESKTOP', 'OFFICE2-DESKTOP', 'OFFICE10-DESKTOP']);
+      await show(tester, nova, size, scale: 2);
+      await tester.pump(const Duration(seconds: 2));
+      final open = find.text('BISHAL-DESKTOP');
+      if (size.height < 330) {
+        handle.dispose();
+        return finish(tester, nova);
+      }
+      await tester.tap(open);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Online'), findsOneWidget);
+      expect(find.text('Not answering'), findsOneWidget);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await tester.ensureVisible(find.text('OFFICE2-DESKTOP'));
+      await tester.tap(find.text('OFFICE2-DESKTOP'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(nova.pc!.id, 'pc-x2');
+      expect(find.text('OFFICE2-DESKTOP'), findsOneWidget);
+      expect(jsonDecode(phone.secrets['pc']!), containsPair('id', 'pc-x2'));
+
+      await tester.tap(find.text('OFFICE2-DESKTOP'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final screen = find.bySemanticsLabel('Open the screen of OFFICE10-DESKTOP');
+      await tester.ensureVisible(screen);
+      await tester.tap(screen);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(nova.pc!.id, 'pc-x10');
+      expect(nova.remote.wanted, isTrue);
+      await tester.tap(find.bySemanticsLabel('Close the screen'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      await tester.ensureVisible(find.text('Add a PC'));
+      await tester.tap(find.text('Add a PC'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Add another PC'), findsOneWidget);
+      expect(nova.found, isEmpty);
+      await tester.ensureVisible(find.text('Back to my PCs'));
+      await tester.tap(find.text('Back to my PCs'));
+      await tester.pump();
+      expect(nova.stage, Stage.talking);
+      expect(nova.pc!.id, 'pc-x10');
+
+      await nova.forget();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(nova.stage, Stage.choosing);
+      expect(find.text('My PCs'), findsOneWidget);
+      expect(find.text('OFFICE10-DESKTOP'), findsNothing);
+      expect(phone.secrets.containsKey('pc'), isFalse);
+      handle.dispose();
+      await finish(tester, nova);
+    });
   }
 
   testWidgets('touch targets and labels', (tester) async {

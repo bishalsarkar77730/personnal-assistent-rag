@@ -17,6 +17,7 @@ use tokio::sync::{Notify, oneshot, watch};
 use tokio::task::JoinHandle;
 
 use crate::config::{load_json, save_json};
+use crate::remote::Remote;
 
 pub mod firewall;
 mod identity;
@@ -96,6 +97,7 @@ pub enum Order {
     Say(String),
     Answer(bool),
     Stop,
+    Rest(Duration),
     OpenFile(String),
     Do(Quick),
 }
@@ -116,6 +118,10 @@ pub trait Host: Send + Sync + 'static {
     fn greeting(&self) -> Value;
     fn order<'a>(&'a self, order: Order) -> Pin<Box<dyn Future<Output = Did> + Send + 'a>>;
     fn changed(&self, view: PhonesView);
+    fn may_view(&self) -> bool {
+        false
+    }
+    fn viewed(&self, _phone: &str, _on: bool) {}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -258,6 +264,7 @@ struct Core {
     state: Mutex<State>,
     guard: Mutex<Guard>,
     disk: Mutex<()>,
+    remotes: Mutex<Vec<Weak<Remote>>>,
     connected: AtomicUsize,
     announcing: AtomicUsize,
     recheck: Notify,
@@ -293,6 +300,7 @@ impl Link {
             state: Mutex::new(State { book, ..State::default() }),
             guard: Mutex::default(),
             disk: Mutex::default(),
+            remotes: Mutex::default(),
             connected: AtomicUsize::new(0),
             announcing: AtomicUsize::new(0),
             recheck: Notify::new(),
@@ -376,6 +384,12 @@ impl Link {
 
     pub fn view(&self) -> PhonesView {
         self.core.view()
+    }
+
+    pub fn stop_viewing(&self) {
+        for remote in self.core.remotes.lock().iter().filter_map(Weak::upgrade) {
+            remote.stop();
+        }
     }
 
     pub fn connected(&self) -> usize {
@@ -603,6 +617,10 @@ impl Core {
         self.connected.store(state.live.len(), Ordering::Relaxed);
     }
 
+    fn name_of(&self, device: &str) -> String {
+        self.state.lock().book.devices.iter().find(|p| p.id == device).map_or_else(|| "A phone".into(), |p| p.name.clone())
+    }
+
     fn knows(&self, device: &str, token: &[u8]) -> bool {
         let given = wire::hex(&wire::sha256(&[token]));
         self.state
@@ -631,7 +649,8 @@ impl Core {
 
     fn welcome(&self) -> Option<String> {
         let greeting = self.host.upgrade()?.greeting();
-        Some(wire::welcome(greeting, &self.name, self.version))
+        let port = self.state.lock().port.unwrap_or(PORT);
+        Some(wire::welcome(greeting, &self.name, self.version, &net::addresses(), port))
     }
 
     fn tidy_window(&self) -> Option<Instant> {

@@ -132,6 +132,7 @@ export function createPhones(app) {
     setText(byId("phone-trouble-text"), trouble?.text ?? "");
     byId("phone-retry").hidden = !trouble?.retry;
     byId("phone-on").hidden = !on;
+    byId("screen-view-row").hidden = !on;
     setText(byId("phone-pc"), name);
     byId("phone-manual").hidden = !addresses.length;
     byId("phone-address").replaceChildren(...addresses.map((address) => {

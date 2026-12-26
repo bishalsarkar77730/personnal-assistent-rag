@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "watched",
+  "description": "Bar shown while a phone sees the screen",
+  "windows": [
+    "watched"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-watched-state",
+    "allow-watched-stop"
+  ]
+}

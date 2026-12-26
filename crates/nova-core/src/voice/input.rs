@@ -18,6 +18,7 @@ pub enum Control {
     Suspend(bool),
     Speaking(bool),
     FollowUp(Duration),
+    Rest(Duration),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,7 +41,7 @@ const MODEL_IDLE_PLUGGED_IN: Duration = Duration::from_secs(30 * 60);
 const POWER_CHECK: Duration = Duration::from_secs(20);
 const SILENT_DEVICE: Duration = Duration::from_secs(5);
 const LEVEL_STEP: Duration = Duration::from_millis(50);
-const ECHO_TAIL: Duration = Duration::from_millis(500);
+const ECHO_TAIL: Duration = Duration::from_millis(700);
 
 impl VoiceInput {
     pub fn spawn(events: impl Fn(VoiceEvent) + Send + 'static) -> Result<Self> {
@@ -59,7 +60,7 @@ impl VoiceInput {
 
 struct Mic {
     _stream: cpal::Stream,
-    audio: Receiver<Vec<f32>>,
+    audio: Receiver<(Instant, Vec<f32>)>,
     failed: Arc<AtomicBool>,
     resampler: Resampler,
     last_data: Instant,
@@ -73,6 +74,7 @@ struct Worker {
     suspended: bool,
     speaking: bool,
     deaf_until: Instant,
+    resting_until: Instant,
     mic: Option<Mic>,
     retry_at: Instant,
     backoff: Duration,
@@ -100,6 +102,7 @@ impl Worker {
             suspended: false,
             speaking: false,
             deaf_until: now,
+            resting_until: now,
             mic: None,
             retry_at: now,
             backoff: Duration::from_secs(1),
@@ -110,7 +113,7 @@ impl Worker {
             power_checked: now,
             whisper_used: now,
             wake_used: now,
-            segmenter: Segmenter::default(),
+            segmenter: Segmenter::for_people(),
             gate: WakeGate::default(),
             gate_was_open: false,
             level_at: now,
@@ -159,6 +162,7 @@ impl Worker {
                 }
             }
             Control::FollowUp(window) => self.gate.open(Instant::now() + ECHO_TAIL, window),
+            Control::Rest(time) => self.resting_until = Instant::now() + time,
         }
         if self.ears.is_none() || self.suspended {
             self.wake = None;
@@ -237,7 +241,7 @@ impl Worker {
             return;
         };
 
-        let chunk = match mic.audio.recv_timeout(Duration::from_millis(100)) {
+        let (at, chunk) = match mic.audio.recv_timeout(Duration::from_millis(100)) {
             Ok(c) => {
                 mic.last_data = now;
                 c
@@ -251,7 +255,7 @@ impl Worker {
                 return;
             }
         };
-        if self.speaking || now < self.deaf_until {
+        if self.speaking || at < self.deaf_until || at < self.resting_until {
             self.segmenter.reset();
             return;
         }
@@ -262,7 +266,7 @@ impl Worker {
             (self.emit)(VoiceEvent::Level(super::loudness(&samples)));
         }
         for speech in self.segmenter.push(&samples) {
-            let started = Instant::now() - Duration::from_secs_f32(speech.len() as f32 / RATE as f32);
+            let started = at - Duration::from_secs_f32(speech.len() as f32 / RATE as f32);
             match self.understand(&speech, started) {
                 Ok(Heard::Ignore) => {}
                 Ok(Heard::Wake) => {
@@ -362,6 +366,13 @@ impl Worker {
         if heard.is_ok() || !self.on_card() {
             return heard;
         }
+        tracing::warn!("the graphics card lost the speech model, starting it again");
+        self.whisper = None;
+        self.load()?;
+        let again = self.whisper.as_ref().map_or(Ok(None), |w| w.transcribe(speech));
+        if again.is_ok() || !self.on_card() {
+            return again;
+        }
         self.gpu_failed = true;
         self.whisper = None;
         self.load()?;
@@ -374,7 +385,7 @@ fn open_mic() -> Result<(Mic, String)> {
     let name = device.description().map(|d| d.name().to_string()).unwrap_or_else(|_| "microphone".into());
     let config = device.default_input_config()?;
     let channels = usize::from(config.channels()).max(1);
-    let (tx, audio) = sync_channel::<Vec<f32>>(1000);
+    let (tx, audio) = sync_channel::<(Instant, Vec<f32>)>(1000);
     let failed = Arc::new(AtomicBool::new(false));
 
     let stream = match config.sample_format() {
@@ -393,7 +404,7 @@ fn build<T: cpal::SizedSample + Send + 'static>(
     device: &cpal::Device,
     config: &cpal::SupportedStreamConfig,
     channels: usize,
-    tx: SyncSender<Vec<f32>>,
+    tx: SyncSender<(Instant, Vec<f32>)>,
     failed: &Arc<AtomicBool>,
     to_f32: fn(T) -> f32,
 ) -> Result<cpal::Stream> {
@@ -402,7 +413,7 @@ fn build<T: cpal::SizedSample + Send + 'static>(
         (*config).into(),
         move |data: &[T], _: &cpal::InputCallbackInfo| {
             let mono = data.chunks(channels).map(|f| f.iter().map(|s| to_f32(*s)).sum::<f32>() / channels as f32).collect();
-            let _ = tx.try_send(mono);
+            let _ = tx.try_send((Instant::now(), mono));
         },
         move |e: cpal::Error| {
             if !matches!(e.kind(), ErrorKind::Xrun | ErrorKind::RealtimeDenied) {

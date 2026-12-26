@@ -25,6 +25,8 @@ const COMMANDS: &[&str] = &[
     "browser_nav",
     "browser_go",
     "media",
+    "watched_state",
+    "watched_stop",
     "control_state",
     "control_stop",
     "control_size",

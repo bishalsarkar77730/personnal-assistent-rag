@@ -1,0 +1,43 @@
+body {
+  overflow: hidden;
+  background: var(--raised);
+}
+
+.watched {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  block-size: 44px;
+  padding-inline: 1rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line-strong));
+}
+
+.dot {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.watched p {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watched button {
+  flex: none;
+  min-block-size: 1.875rem;
+  color: var(--danger);
+}
+
+@media (forced-colors: active) {
+  .dot {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

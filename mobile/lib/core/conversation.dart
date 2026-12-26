@@ -74,7 +74,7 @@ class Conversation {
     QuestionChanged(:final question) => _with(question: () => question),
     TaskChanged(:final task) => _with(task: () => task),
     ChatCleared() => _with(messages: const [], own: const []),
-    LevelChanged() || SettingsChanged() || Did() || Denied() || Paired() || PairNonce() => this,
+    LevelChanged() || SettingsChanged() || ScreenOn() || ScreenOff() || Did() || Denied() || Paired() || PairNonce() => this,
   };
 
   Conversation _welcome(Welcome frame) {

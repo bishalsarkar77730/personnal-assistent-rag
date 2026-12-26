@@ -15,9 +15,10 @@ class EntryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: nova.stage != Stage.pairing,
+    canPop: nova.stage != Stage.pairing && !(nova.stage == Stage.finding && nova.adding),
     onPopInvokedWithResult: (popped, _) {
-      if (!popped) nova.cancelPairing();
+      if (popped) return;
+      nova.stage == Stage.pairing ? nova.cancelPairing() : nova.stopAdding();
     },
     child: LayoutBuilder(
       builder: (context, size) {

@@ -34,7 +34,7 @@ impl Host for Inner {
             "confirm": self.open_question(),
             "control": self.control.lock().clone(),
             "system": self.system.lock().clone(),
-            "settings": { "voice_gender": self.settings.read().voice_gender },
+            "settings": { "voice_gender": self.settings.read().voice_gender, "screen_view": self.settings.read().screen_view },
         })
     }
 
@@ -54,6 +54,10 @@ impl Host for Inner {
                     this.cancel();
                     Ok(None)
                 }
+                Order::Rest(time) => {
+                    this.rest(time);
+                    Ok(None)
+                }
                 Order::OpenFile(path) => match this.known_file(&path) {
                     Ok(path) => this.blocking(move |_| files::open(&path)).await.map(|()| None),
                     Err(e) => Err(e),
@@ -69,6 +73,21 @@ impl Host for Inner {
 
     fn changed(&self, view: PhonesView) {
         self.emit(Event::Phones { phones: view });
+    }
+
+    fn may_view(&self) -> bool {
+        self.settings.read().screen_view
+    }
+
+    fn viewed(&self, phone: &str, on: bool) {
+        tracing::info!(on, "a phone is viewing the screen");
+        let mut viewers = self.viewers.lock();
+        if on {
+            viewers.push(phone.to_owned());
+        } else if let Some(at) = viewers.iter().position(|v| v == phone) {
+            viewers.remove(at);
+        }
+        self.emit(Event::Watched { phone: viewers.last().cloned() });
     }
 }
 
@@ -121,6 +140,14 @@ impl Assistant {
 
     pub fn phone_answer(&self, yes: bool) {
         self.inner.link.answer(yes);
+    }
+
+    pub fn watched_by(&self) -> Option<String> {
+        self.inner.viewers.lock().last().cloned()
+    }
+
+    pub fn stop_viewing(&self) {
+        self.inner.link.stop_viewing();
     }
 
     pub fn phone_remove(&self, id: &str) -> Result<()> {

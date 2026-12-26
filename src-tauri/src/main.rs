@@ -5,6 +5,7 @@ mod commands;
 mod control;
 mod orb;
 mod shell;
+mod watched;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -80,6 +81,8 @@ fn run() -> anyhow::Result<()> {
             browser::browser_nav,
             browser::browser_go,
             browser::media,
+            watched::watched_state,
+            watched::watched_stop,
             control::control_state,
             control::control_stop,
             control::control_size,

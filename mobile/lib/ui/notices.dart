@@ -42,13 +42,15 @@ class Notices extends StatelessWidget {
     return switch (nova.status) {
       LinkStatus.unreachable => _Bar(
         title: '$name is not reachable',
-        body: 'Nova keeps trying. Check that the PC is on and awake, that Nova is open, and that both are on the same Wi-Fi.',
+        body: nova.onTheRoad
+            ? 'Nova keeps trying. Check that the PC is on and awake, that Nova is open, and that Tailscale is connected on both.'
+            : 'Nova keeps trying. Check that the PC is on and awake, that Nova is open, and that both are on the same Wi-Fi or use Tailscale.',
         problem: true,
         actions: [TextAction('Try now', onPressed: nova.connectNow)],
       ),
       LinkStatus.noNetwork => _Bar(
         title: 'This phone is not on Wi-Fi',
-        body: 'Connect to the same Wi-Fi as $name. Nova reconnects by itself.',
+        body: 'Connect to the same Wi-Fi as $name. To use it from anywhere, sign in to Tailscale on both and connect here once at home.',
         problem: true,
         actions: [
           TextAction('Wi-Fi settings', onPressed: () => unawaited(nova.phone.openWifi())),
@@ -77,15 +79,18 @@ class Notices extends StatelessWidget {
   }
 }
 
+class NoticeCard extends StatelessWidget {
+  const NoticeCard({super.key, required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) => _Bar(title: title, body: body, problem: true);
+}
+
 class _Bar extends StatelessWidget {
-  const _Bar({
-    this.title,
-    required this.body,
-    this.problem = false,
-    this.onClose,
-    this.closeLabel = 'Dismiss',
-    this.actions = const [],
-  });
+  const _Bar({this.title, required this.body, this.problem = false, this.onClose, this.closeLabel = 'Dismiss', this.actions = const []});
 
   final String? title;
   final String body;

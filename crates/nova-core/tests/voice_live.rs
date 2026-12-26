@@ -29,7 +29,8 @@ fn local_voice_is_understood() {
     println!("loaded in {:.2?}", began.elapsed());
     let ears = std::env::var_os("NOVA_WHISPER")
         .map(|model| Whisper::load(&PathBuf::from(model), std::env::var_os("NOVA_SPEECH_GPU").is_some()).unwrap());
-    for gender in [Gender::Female, Gender::Male] {
+    let rounds = std::env::var("NOVA_VOICE_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(1);
+    for gender in [Gender::Female, Gender::Male].repeat(rounds) {
         for line in LINES {
             let hindi = line.chars().any(|c| ('\u{900}'..='\u{97f}').contains(&c));
             let began = Instant::now();

@@ -19,6 +19,7 @@ pub mod onnx;
 pub mod persona;
 pub mod pilot;
 pub mod prompt;
+pub mod remote;
 pub mod router;
 pub mod screen;
 pub mod storage;

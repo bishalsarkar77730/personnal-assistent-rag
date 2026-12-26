@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nova/core/frames.dart';
 import 'package:nova/core/voices.dart';
 import 'package:nova/link/link.dart';
+import 'package:nova/platform/store.dart';
 import 'package:nova/state/nova.dart';
 
 import 'support/fakes.dart';
@@ -60,5 +61,31 @@ void main() {
     await pumpEventQueue();
     expect(phone.spoken, [('ठीक है', 'hi-IN', 'hi-in-x-hie-local'), ('ठीक है', 'hi-IN', 'hi-in-x-hia-local')]);
     nova.dispose();
+  });
+
+  test('replies are read aloud unless the question was asked somewhere else', () async {
+    final phone = FakePhone();
+    final nova = Nova(phone: phone, finder: FakeFinder(), dial: noAnswer)..status = LinkStatus.online;
+    void receive(String event) => nova.receive(readFrame('{"t":"event","event":$event}')!);
+    void asked(int id, String text) => receive('{"type":"message","message":{"id":$id,"role":"user","text":"$text","at":1}}');
+    void answered(int id, String text) => receive('{"type":"done","message":{"id":$id,"role":"assistant","text":"$text","at":1}}');
+    asked(1, 'asked at the PC');
+    answered(2, 'for the PC');
+    await pumpEventQueue();
+    nova.say('asked here');
+    asked(3, 'asked here');
+    answered(4, 'for the phone');
+    await pumpEventQueue();
+    expect(phone.spoken.map((said) => said.$1), ['for the phone']);
+    nova.dispose();
+  });
+
+  test('reading aloud is on until it is turned off', () async {
+    final store = Store(FakePhone());
+    expect(await store.readAloud(), isTrue);
+    await store.saveReadAloud(false);
+    expect(await store.readAloud(), isFalse);
+    await store.saveReadAloud(true);
+    expect(await store.readAloud(), isTrue);
   });
 }

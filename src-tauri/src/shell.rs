@@ -102,6 +102,7 @@ pub fn forward_events(app: AppHandle, mut events: UnboundedReceiver<Event>) {
         while let Some(event) = events.recv().await {
             match event {
                 Event::Control { control } => crate::control::update(&app, control),
+                Event::Watched { phone } => crate::watched::update(&app, phone),
                 Event::Browse { url } => crate::browser::open(&app, &url),
                 Event::Phones { phones } => {
                     let asked = phones.request.is_some();

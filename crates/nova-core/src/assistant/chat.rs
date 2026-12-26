@@ -37,8 +37,10 @@ static PERSONAL: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 impl Inner {
-    pub(super) async fn take_turn(this: &Arc<Self>, text: String, from: Asked) {
-        if this.redirect(&text) {
+    pub(super) async fn take_turn(this: &Arc<Self>, said: String, from: Asked) {
+        let reply_in = this.settings.read().reply_in.for_message(&said);
+        let text = lang::in_english_letters(&said).unwrap_or_else(|| said.clone());
+        if this.redirect(&said, &text) {
             return;
         }
         this.turn_id.send_modify(|id| *id += 1);
@@ -50,9 +52,9 @@ impl Inner {
         }
         this.quiet.store(from == Asked::Phone, Ordering::SeqCst);
         this.talking_with.store(from == Asked::Voice, Ordering::SeqCst);
-        this.push(Speaker::User, text.clone(), None, Vec::new(), false);
+        this.push(Speaker::User, said, None, Vec::new(), false);
         this.set_state(State::Thinking);
-        lang::set(this.settings.read().reply_in.for_message(&text));
+        lang::set(reply_in);
         this.get_ready();
 
         let intent = parse(&text, &this.apps.read());

@@ -71,6 +71,24 @@ pub fn is_open(exe: &Path) -> bool {
     }
 }
 
+pub fn is_open_from_anywhere(exe: &Path) -> bool {
+    let far = || -> Result<bool> {
+        let _com = Com::enter()?;
+        for rule in inbound(&unsafe { policy()?.Rules() }?, exe)? {
+            let addresses = unsafe { rule.RemoteAddresses() }.map(|a| a.to_string()).unwrap_or_default();
+            if unsafe { rule.Protocol()? } != UDP && unsafe { rule.Action()? } == NET_FW_ACTION_ALLOW && from_anywhere(&addresses) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    is_open(exe) && far().unwrap_or(false)
+}
+
+fn from_anywhere(addresses: &str) -> bool {
+    addresses.split(',').map(str::trim).any(|a| a == "*" || a.starts_with("100.64.0.0/"))
+}
+
 pub fn open(exe: &Path) -> Result<()> {
     let _com = Com::enter()?;
     let rules = unsafe { policy()?.Rules() }.context("cannot read the firewall rules")?;
@@ -87,7 +105,7 @@ pub fn open(exe: &Path) -> Result<()> {
             rule.SetApplicationName(&BSTR::from(plain(exe).as_os_str().to_string_lossy().as_ref()))?;
             rule.SetProtocol(protocol)?;
             rule.SetLocalPorts(&BSTR::from(format!("{PORT}-{LAST_PORT}")))?;
-            rule.SetRemoteAddresses(&BSTR::from("LocalSubnet"))?;
+            rule.SetRemoteAddresses(&BSTR::from(NEARBY))?;
             rule.SetDirection(NET_FW_RULE_DIR_IN)?;
             rule.SetProfiles(NET_FW_PROFILE2_ALL.0)?;
             rule.SetAction(NET_FW_ACTION_ALLOW)?;
@@ -212,6 +230,8 @@ fn look(exe: &Path) -> Result<bool> {
     Ok(lets_in(&facts, guarded))
 }
 
+const NEARBY: &str = "LocalSubnet,100.64.0.0/10";
+
 fn lets_in(facts: &[Fact], guarded: i32) -> bool {
     let applies = |fact: &Fact, protocol: i32| fact.protocol == protocol || fact.protocol == ANY;
     [TCP, UDP].into_iter().all(|protocol| {
@@ -311,6 +331,14 @@ mod tests {
         assert!(!lets_in(&popup, PUBLIC));
         assert!(lets_in(&[rule(true, ANY, ALL, "")], PUBLIC));
         assert!(!lets_in(&[rule(true, TCP, ALL, "80"), rule(true, UDP, ALL, "47600-47609")], PUBLIC));
+    }
+
+    #[test]
+    fn an_older_rule_for_the_home_network_only_is_noticed() {
+        assert!(from_anywhere("*"));
+        assert!(from_anywhere("100.64.0.0/255.192.0.0,LocalSubnet"));
+        assert!(from_anywhere(NEARBY));
+        assert!(!from_anywhere("LocalSubnet"));
     }
 
     #[test]

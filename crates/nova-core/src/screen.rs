@@ -12,8 +12,8 @@ use windows::Win32::Graphics::Gdi::{
     SetStretchBltMode, StretchBlt,
 };
 use windows::Win32::Graphics::Imaging::{
-    CLSID_WICImagingFactory, GUID_ContainerFormatJpeg, GUID_WICPixelFormat24bppBGR, GUID_WICPixelFormat32bppBGR, IWICImagingFactory,
-    WICBitmapEncoderNoCache, WICBitmapInterpolationModeFant, WICConvertBitmapSource,
+    CLSID_WICImagingFactory, GUID_ContainerFormatJpeg, GUID_WICPixelFormat24bppBGR, GUID_WICPixelFormat32bppBGR, IWICBitmapSource,
+    IWICImagingFactory, WICBitmapEncoderNoCache, WICBitmapInterpolationModeFant, WICConvertBitmapSource,
 };
 use windows::Win32::Security::{
     GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel,
@@ -36,6 +36,8 @@ use windows::core::{BSTR, HSTRING, Interface, PWSTR};
 
 use crate::desk::{Action, Area, Button, Desk, Element, Interrupt, Picture, Target, View};
 use crate::guard;
+use crate::remote::frame::Piece;
+use crate::remote::hands::Finger;
 use crate::system::{
     Canvas, DpiScope, FRAME_HOST, OwnedHandle, ScreenDc, child_windows, cloaked, open_process, process_image, top_level_windows,
     window_process,
@@ -380,10 +382,10 @@ impl Desk for Desktop {
     }
 }
 
-struct SharedCom;
+pub(crate) struct SharedCom;
 
 impl SharedCom {
-    fn enter() -> Result<Self> {
+    pub(crate) fn enter() -> Result<Self> {
         unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok()?;
         Ok(Self)
     }
@@ -1700,6 +1702,70 @@ fn tap(modifiers: &[VIRTUAL_KEY], key: VIRTUAL_KEY) -> Result<()> {
     Ok(())
 }
 
+#[derive(Default)]
+pub(crate) struct Press(HashMap<Finger, INPUT>);
+
+impl Press {
+    pub(crate) fn down(&mut self, finger: Finger) -> Result<()> {
+        let swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
+        let (down, up) = match finger {
+            Finger::Middle => (MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP),
+            side if (side == Finger::Left) != swapped => (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
+            _ => (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP),
+        };
+        if self.0.insert(finger, mouse_event(up, 0, 0, 0)).is_some() {
+            return Ok(());
+        }
+        send(&[mouse_event(down, 0, 0, 0)])
+    }
+
+    pub(crate) fn up(&mut self, finger: Finger) -> Result<()> {
+        self.0.remove(&finger).map_or(Ok(()), |up| send(&[up]))
+    }
+}
+
+impl Drop for Press {
+    fn drop(&mut self) {
+        for up in self.0.values() {
+            let _ = send(&[*up]);
+        }
+    }
+}
+
+pub(crate) fn glide(x: i32, y: i32) -> Result<()> {
+    let desktop = desktop_area();
+    let flags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
+    send(&[mouse_event(flags, absolute(x, desktop.x, desktop.width), absolute(y, desktop.y, desktop.height), 0)])
+}
+
+pub(crate) fn wheel(x: i16, y: i16) -> Result<()> {
+    for (amount, flags) in [(y, MOUSEEVENTF_WHEEL), (x, MOUSEEVENTF_HWHEEL)] {
+        if amount != 0 {
+            send(&[mouse_event(flags, 0, 0, i32::from(amount) as u32)])?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn write_text(text: &str) -> Result<()> {
+    for line in text.split_inclusive('\n') {
+        let words: Vec<u16> = line.trim_end_matches(['\r', '\n']).encode_utf16().collect();
+        for part in words.chunks(TYPED_AT_ONCE) {
+            let events: Vec<INPUT> = part.iter().flat_map(|unit| [unicode_event(*unit, false), unicode_event(*unit, true)]).collect();
+            send(&events)?;
+        }
+        if line.ends_with('\n') {
+            tap(&[], VK_RETURN)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn press_keys(keys: &str) -> Result<()> {
+    let combo = Combo::parse(keys)?;
+    tap(&combo.modifiers, combo.key)
+}
+
 #[derive(Debug, PartialEq)]
 struct Combo {
     modifiers: Vec<VIRTUAL_KEY>,
@@ -1845,12 +1911,26 @@ fn picture_of(area: Area) -> Result<Picture> {
 fn encode_jpeg(pixels: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
     let longest = width.max(height).max(1);
     let fit = |side: u32| if longest <= PICTURE_SIDE { side } else { (side * PICTURE_SIDE / longest).max(1) };
+    jpeg(pixels, width * 4, (width, height), (fit(width), fit(height)), PICTURE_QUALITY)
+}
+
+pub(crate) fn encode_piece(pixels: &[u8], width: usize, piece: Piece, quality: u8) -> Result<Vec<u8>> {
+    let size = (piece.width as u32, piece.height as u32);
+    jpeg(&pixels[(piece.y * width + piece.x) * 4..], width as u32 * 4, size, size, f32::from(quality) / 100.0)
+}
+
+fn jpeg(pixels: &[u8], stride: u32, (width, height): (u32, u32), fit: (u32, u32), quality: f32) -> Result<Vec<u8>> {
     unsafe {
         let factory: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
-        let bitmap = factory.CreateBitmapFromMemory(width, height, &GUID_WICPixelFormat32bppBGR, width * 4, pixels)?;
-        let scaler = factory.CreateBitmapScaler()?;
-        scaler.Initialize(&bitmap, fit(width), fit(height), WICBitmapInterpolationModeFant)?;
-        let source = WICConvertBitmapSource(&GUID_WICPixelFormat24bppBGR, &scaler)?;
+        let bitmap = factory.CreateBitmapFromMemory(width, height, &GUID_WICPixelFormat32bppBGR, stride, pixels)?;
+        let source: IWICBitmapSource = if fit == (width, height) {
+            bitmap.cast()?
+        } else {
+            let scaler = factory.CreateBitmapScaler()?;
+            scaler.Initialize(&bitmap, fit.0, fit.1, WICBitmapInterpolationModeFant)?;
+            scaler.cast()?
+        };
+        let source = WICConvertBitmapSource(&GUID_WICPixelFormat24bppBGR, &source)?;
         let stream = SHCreateMemStream(None).context("not enough memory")?;
         let encoder = factory.CreateEncoder(&GUID_ContainerFormatJpeg, std::ptr::null())?;
         encoder.Initialize(&stream, WICBitmapEncoderNoCache)?;
@@ -1861,11 +1941,11 @@ fn encode_jpeg(pixels: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
         if let Some(options) = &options {
             let mut name = HSTRING::from("ImageQuality").to_vec();
             name.push(0);
-            let quality = PROPBAG2 { pstrName: PWSTR(name.as_mut_ptr()), ..Default::default() };
-            options.Write(1, &quality, &VARIANT::from(PICTURE_QUALITY))?;
+            let setting = PROPBAG2 { pstrName: PWSTR(name.as_mut_ptr()), ..Default::default() };
+            options.Write(1, &setting, &VARIANT::from(quality))?;
         }
         frame.Initialize(options.as_ref())?;
-        frame.SetSize(fit(width), fit(height))?;
+        frame.SetSize(fit.0, fit.1)?;
         let mut format = GUID_WICPixelFormat24bppBGR;
         frame.SetPixelFormat(&mut format)?;
         frame.WriteSource(&source, std::ptr::null())?;

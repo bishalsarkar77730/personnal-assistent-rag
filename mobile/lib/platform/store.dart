@@ -29,6 +29,7 @@ class Store {
   final Phone _phone;
 
   static const _pc = 'pc';
+  static const _pcs = 'pcs';
   static const _device = 'device';
   static const _language = 'language';
   static const _readAloud = 'read_aloud';
@@ -58,6 +59,21 @@ class Store {
     throw const DamagedStore();
   }
 
+  Future<List<PairedPc>> pcs() async {
+    try {
+      final text = await _phone.readSecret(_pcs);
+      if (text == null) return const [];
+      return [for (final entry in asList(jsonDecode(text))) ?PairedPc.read(entry)];
+    } on PlatformException {
+      return const [];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  Future<void> savePcs(List<PairedPc> pcs) =>
+      pcs.isEmpty ? _phone.eraseSecret(_pcs) : _phone.writeSecret(_pcs, jsonEncode([for (final pc in pcs) pc.toJson()]));
+
   Future<void> savePc(PairedPc pc) => _phone.writeSecret(_pc, jsonEncode(pc.toJson()));
 
   Future<void> forgetPc() async {
@@ -72,7 +88,7 @@ class Store {
 
   Future<void> saveLanguage(SpeechLanguage language) => _phone.writePlain(_language, language.name);
 
-  Future<bool> readAloud() async => await _phone.readPlain(_readAloud) == 'on';
+  Future<bool> readAloud() async => await _phone.readPlain(_readAloud) != 'off';
 
-  Future<void> saveReadAloud(bool on) => _phone.writePlain(_readAloud, on ? 'on' : null);
+  Future<void> saveReadAloud(bool on) => _phone.writePlain(_readAloud, on ? 'on' : 'off');
 }

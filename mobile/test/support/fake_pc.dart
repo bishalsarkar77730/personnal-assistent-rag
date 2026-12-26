@@ -42,7 +42,7 @@ class FakePc {
   }
 }
 
-String welcomeText({List<Object> messages = const []}) => jsonEncode({
+String welcomeText({List<Object> messages = const [], List<String>? addresses}) => jsonEncode({
   't': 'welcome',
   'name': 'BISHAL-DESKTOP',
   'version': '1.0.0',
@@ -50,5 +50,6 @@ String welcomeText({List<Object> messages = const []}) => jsonEncode({
   'state': 'idle',
   'confirm': null,
   'control': null,
+  'addresses': ?addresses,
   'system': {'cpu': 12, 'battery': 80, 'charging': true},
 });

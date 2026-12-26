@@ -134,8 +134,21 @@ class PcHealth {
 
 String? readQuestion(Object? value) => asTextOrNull(asJson(value)?['text']);
 
+int byName(PairedPc one, PairedPc two) {
+  String spread(String name) => name.toLowerCase().replaceAllMapped(RegExp(r'\d+'), (digits) => digits[0]!.padLeft(12, '0'));
+  return spread(one.name).compareTo(spread(two.name));
+}
+
 class PairedPc {
-  const PairedPc({required this.id, required this.name, required this.host, required this.port, required this.fingerprint, required this.token});
+  const PairedPc({
+    required this.id,
+    required this.name,
+    required this.host,
+    required this.port,
+    required this.fingerprint,
+    required this.token,
+    this.away,
+  });
 
   static PairedPc? read(Object? value) {
     final json = asJson(value);
@@ -144,7 +157,15 @@ class PairedPc {
     final fingerprint = asTextOrNull(json?['fp']);
     final token = asTextOrNull(json?['token']);
     if (json == null || host == null || port == null || fingerprint == null || token == null) return null;
-    return PairedPc(id: asText(json['id']), name: tidyName(json['name'], 'Your PC'), host: host, port: port, fingerprint: fingerprint, token: token);
+    return PairedPc(
+      id: asText(json['id']),
+      name: tidyName(json['name'], 'Your PC'),
+      host: host,
+      port: port,
+      fingerprint: fingerprint,
+      token: token,
+      away: asTextOrNull(json['away']),
+    );
   }
 
   final String id;
@@ -153,9 +174,17 @@ class PairedPc {
   final int port;
   final String fingerprint;
   final String token;
+  final String? away;
 
-  PairedPc moved({String? host, int? port, String? name}) =>
-      PairedPc(id: id, name: name ?? this.name, host: host ?? this.host, port: port ?? this.port, fingerprint: fingerprint, token: token);
+  PairedPc moved({String? host, int? port, String? name, String? away}) => PairedPc(
+    id: id,
+    name: name ?? this.name,
+    host: host ?? this.host,
+    port: port ?? this.port,
+    fingerprint: fingerprint,
+    token: token,
+    away: away ?? this.away,
+  );
 
-  Json toJson() => {'id': id, 'name': name, 'host': host, 'port': port, 'fp': fingerprint, 'token': token};
+  Json toJson() => {'id': id, 'name': name, 'host': host, 'port': port, 'fp': fingerprint, 'token': token, 'away': ?away};
 }
